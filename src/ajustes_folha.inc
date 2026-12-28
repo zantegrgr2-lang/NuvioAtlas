@@ -392,13 +392,13 @@ static void afMontarDif(void) {
 static struct { char serv[60], cod[64], url[620], falha[200]; int espera; } afV;
 static int afVFoco;
 static void ajFolhaVinculo(const char *serv, const char *cod, const char *url, const char *falha, int espera) {
-  int e = falha && falha[0] ? 2 : cod && cod[0] ? 1 : 0;
+  int e = falha && falha[0] ? 2 : (cod && cod[0]) || (!strcmp(serv, "Trakt") && url && url[0]) ? 1 : 0;
   if (cod && cod[0] ? strcmp(afV.cod, cod) : !e && afV.cod[0]) afSujo = 1;
   if ((e == 2) != (afV.falha[0] != 0)) { afSujo = 1; afVFoco = 0; }
   snprintf(afV.serv, sizeof afV.serv, "%s", serv);
   if (e == 1 || (cod && cod[0]) || !e) snprintf(afV.cod, sizeof afV.cod, "%s", cod ? cod : "");
   snprintf(afV.url, sizeof afV.url, "%s", url ? url : "");
-  snprintf(afV.falha, sizeof afV.falha, "%s", !falha ? "" : !strcmp(falha, "o código expirou") ? "O código expirou." : falha);
+  snprintf(afV.falha, sizeof afV.falha, "%s", !falha ? "" : !strcmp(falha, "o login expirou") ? "O login expirou." : falha);
   afV.espera = espera;
   ajFolhaPedir(AF_VINCULO, 0);
 }
@@ -414,6 +414,8 @@ static void afMontarVinculo(void) {
   snprintf(e, sizeof e, "%s", p ? p + 3 : afV.url);
   tfTexto(c, TXT_VOD_22M, e, 244, 107 + dy, 364, AF_88, TF_ESQ);
   if (afV.cod[0]) tfTexto(c, TXT_VOD_52B, afV.cod, 244, 163 + dy, 364, erro ? AF_38 : AF_FG, TF_ESQ);
+  else if (!strcmp(afV.serv, "Trakt") && !erro)
+    tfBloco(c, TXT_VOD_18M, i18n("Autorize no celular e pressione OK para digitar o código no TV."), 244, 163, 364, 23, AF_FG, 2);
   if (!strcmp(afV.serv, "Trakt")) rest = traktauth_restante_s(&cheio);
   else if (!strcmp(afV.serv, "Simkl")) { rest = simklauth_restante_s(); cheio = 900; }
   if (rest >= 0 && cheio > 0) k = anim_clamp((float)rest / (float)(cheio > rest ? cheio : rest), 0, 1);
@@ -426,7 +428,7 @@ static void afMontarVinculo(void) {
     tfBloco(c, TXT_VOD_16M, i18n(afV.falha), 264, 235 + dy, 344, 20, AF_FG, 2);
   } else {
     tfPonto(c, 249, 235, NV_C_STATUS_YELLOW);
-    tfTexto(c, TXT_VOD_16M, i18n(afV.cod[0] ? "Aguardando aprovação" : "Preparando o código…"), 264, rest >= 0 ? 226 : 235, 344, AF_FG, TF_ESQ);
+    tfTexto(c, TXT_VOD_16M, i18n((afV.cod[0] || (!strcmp(afV.serv, "Trakt") && afV.url[0])) ? "Aguardando aprovação" : "Preparando o código…"), 264, rest >= 0 ? 226 : 235, 344, AF_FG, TF_ESQ);
     if (rest >= 0) {
       if (rest < 60) snprintf(t, sizeof t, i18n("O código vale por mais %d s"), rest);
       else snprintf(t, sizeof t, i18n("O código vale por mais %d min"), (rest + 59) / 60);

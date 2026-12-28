@@ -1047,7 +1047,7 @@ static void desenhaVinculo(const char *servico, const char *codigo,
       ajDicasLinha(d, 2, x, m.y + m.h - 50 - 30, 1); }
     return;
   }
-  if (!codigo || !codigo[0]) {
+  if ((!codigo || !codigo[0]) && strcmp(servico, "Trakt")) {
     TxtLinha l = ajTxt(TXT_AJ_SUB, "Preparando o código…");
     txt_desenhar_alpha(l, x, y + 30, 0.6f);
     return;
@@ -1065,11 +1065,19 @@ static void desenhaVinculo(const char *servico, const char *codigo,
   { char e[200]; const char *p = endereco ? strstr(endereco, "://") : NULL;
     snprintf(e, sizeof e, "%s", p ? p + 3 : endereco ? endereco : "-");
     { TxtLinha l = ajTxtC(TXT_ILHA_TITULO, e, m.x + m.w - 56 - x); txt_desenhar(l, x, y); y += l.h + 26; } }
-  { TxtLinha l = ajTxt(TXT_AJ_TEXTO, "e informe o código:"); txt_desenhar_alpha(l, x, y, 0.6f); y += l.h + 4; }
-  txt_tracking(TXT_AJ_NUM64, codigo, 243, 242, 239, x, y, 1.0f, 14.0f);
+  if (!strcmp(servico, "Trakt")) {
+    TxtLinha l = ajTxtC(TXT_AJ_TEXTO,
+                        "Autorize no celular; depois pressione OK para inserir o código no TV.",
+                        m.x + m.w - 56 - x);
+    txt_desenhar_alpha(l, x, y, 0.65f);
+  } else {
+    { TxtLinha l = ajTxt(TXT_AJ_TEXTO, "e informe o código:"); txt_desenhar_alpha(l, x, y, 0.6f); y += l.h + 4; }
+    txt_tracking(TXT_AJ_NUM64, codigo, 243, 242, 239, x, y, 1.0f, 14.0f);
+  }
   { float by = m.y + m.h - 50 - 30;
-    AjDica d[1] = { { "Voltar", "Fechar" } };
-    float dw = ajDicasLargura(d, 1);
+    AjDica d[2] = { { "OK", "Inserir código" }, { "Voltar", "Fechar" } };
+    int nd = !strcmp(servico, "Trakt") && esperando ? 2 : 1;
+    float dw = ajDicasLargura(d, nd);
     if (esperando) {
       float ar, ag, ab, p = ajustes_animacoes_reduzidas() ? 1.0f
                           : 0.55f + 0.45f * sinf((float)SDL_GetTicks() * (2.0f * 3.14159265f / 1200.0f));
@@ -1089,7 +1097,7 @@ static void desenhaVinculo(const char *servico, const char *codigo,
         }
       }
     }
-    ajDicasLinha(d, 1, m.x + m.w - 56 - dw, by, 1); }
+    ajDicasLinha(d, nd, m.x + m.w - 56 - dw, by, 1); }
 }
 static int ajVinculoAtivo(void) {
   TraEstado ta = traktauth_estado();

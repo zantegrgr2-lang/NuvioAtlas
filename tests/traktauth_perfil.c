@@ -15,6 +15,9 @@
 #include "traktauth.h"
 #include "trakt.h"
 #include "prov_auth_stub.h"
+#include "sha256.h"
+#include "js.h"
+#include "qr.h"
 #include <assert.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -98,7 +101,6 @@ int  trakt_recusada(void) { return 0; }
 void trakt_sessao_morta(void) {}
 
 const char *nuvem_trakt_cliente(void) { return "cliente-teste"; }
-const char *nuvem_trakt_segredo(void) { return "segredo-teste"; }
 int  sessao_logada(void)  { return 0; }
 SyncEstado sync_estado(void) { return SYNC_PRONTO; }
 int  sync_empurrar_credencial(const char *p, const char *j) { (void)p; (void)j; return 0; }
@@ -117,7 +119,7 @@ int ilhasalvar_remoto_reassinar_hashes(int perfil, int destino,
 const char *i18n(const char *s) { return s; }
 const char *idioma_mes_data(int mes, const char *nomePt) { (void)mes; return nomePt; }
 
-// A rede: codigo de dispositivo, token do codigo e renovacao. `segurar` prende
+// A rede: troca PKCE e renovacao. `segurar` prende
 // a resposta ate o teste soltar — e assim que a troca de perfil acontece com o
 // fio no ar.
 static volatile int segurar, noAr;
@@ -128,12 +130,15 @@ char *rede_postar_st(const char *url, int segundos, const char *const *cab,
   (void)segundos; (void)cab; (void)corpo;
   noAr = 1;
   while (segurar) usleep(1000);
-  if (strstr(url, "/oauth/device/code")) {
-    snprintf(r, 512, "{\"device_code\":\"DC-FALSO\",\"user_code\":\"ABCD1234\","
-                     "\"verification_url\":\"https://trakt.tv/activate\","
-                     "\"expires_in\":600,\"interval\":1}");
-    *status = 200;
-  } else if (strstr(url, "/oauth/device/token")) {
+  if (strstr(url, "/oauth/token") && strstr(corpo, "authorization_code")) {
+    char valor[600];
+    assert(!strstr(corpo, "client_secret"));
+    assert(js_texto(corpo, corpo + strlen(corpo), "code", valor, sizeof valor));
+    assert(!strcmp(valor, "AUTH-CODE"));
+    assert(js_texto(corpo, corpo + strlen(corpo), "code_verifier", valor, sizeof valor));
+    assert(strlen(valor) == 43);
+    assert(js_texto(corpo, corpo + strlen(corpo), "redirect_uri", valor, sizeof valor));
+    assert(!strcmp(valor, "https://zantegrgr2-lang.github.io/NuvioAtlas/trakt-callback/"));
     snprintf(r, 512, "{\"access_token\":\"%s\",\"refresh_token\":\"R-%s\","
                      "\"created_at\":%ld,\"expires_in\":7776000}",
              tokenDoCodigo, tokenDoCodigo, (long)time(NULL));
@@ -175,6 +180,27 @@ static int p1Renovado(void) { return contem("trakt-p1.txt", "RENOVADO-P1"); }
 
 static void linhaToken(char *dst, size_t n, const char *tk, long criado, long expira) {
   snprintf(dst, n, "%s\tcliente-teste\tR-%s\t%ld\t%ld\t0\n", tk, tk, criado, expira);
+}
+
+static void challengeEsperado(const char *verifier, char out[44]) {
+  static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  Sha sha;
+  unsigned char digest[32];
+  int i, o = 0;
+  sha_ini(&sha);
+  sha_add(&sha, (const unsigned char *)verifier, (unsigned long)strlen(verifier));
+  sha_fim(&sha, digest);
+  for (i = 0; i < 30; i += 3) {
+    out[o++] = t[digest[i] >> 2];
+    out[o++] = t[((digest[i] & 3) << 4) | (digest[i + 1] >> 4)];
+    out[o++] = t[((digest[i + 1] & 15) << 2) | (digest[i + 2] >> 6)];
+    out[o++] = t[digest[i + 2] & 63];
+  }
+  out[o++] = t[digest[30] >> 2];
+  out[o++] = t[((digest[30] & 3) << 4) | (digest[31] >> 4)];
+  out[o++] = t[(digest[31] & 15) << 2];
+  out[o] = 0;
+  memset(digest, 0, sizeof digest);
 }
 
 int main(void) {
@@ -223,11 +249,26 @@ int main(void) {
   assert(!ativo);
   printf("ok  troca para o perfil 2 nao deixa token nem estado do 1\n");
 
-  // 4. AUTORIZAR NO PERFIL 2 grava so o arquivo do 2.
+  // 4. AUTORIZAR NO PERFIL 2 troca o code pelo verifier do perfil 2.
   traktauth_comecar();
   assert(rodaAte(aguardando, 3000));
-  assert(!strcmp(traktauth_codigo(), "ABCD1234"));
+  assert(!traktauth_codigo()[0]);
+  assert(strlen(traktauth_url()) < QR_MAX_BYTES);
+  {
+    char *f = dados_ler("trakt-fluxo-p2.txt");
+    char *sep = f ? strchr(f, '\t') : NULL;
+    char challenge[44];
+    assert(sep);
+    char *ver = sep + 1;
+    char *fim = strchr(ver, '\t');
+    assert(fim && (size_t)(fim - ver) == 43);
+    *fim = 0;
+    challengeEsperado(ver, challenge);
+    assert(strstr(traktauth_url(), challenge));
+    free(f);
+  }
   assert(existe("trakt-fluxo-p2.txt") && !existe("trakt-fluxo-p1.txt"));
+  assert(traktauth_autorizar("AUTH-CODE"));
   assert(rodaAte(ligadoP2, 5000));
   assert(traktauth_estado() == TRA_LIGADO);
   assert(contem("trakt-p2.txt", "FALSO-P2"));

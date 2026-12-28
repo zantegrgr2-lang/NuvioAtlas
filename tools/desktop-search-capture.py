@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='nuvio-search-', dir='/private/tmp') as 
     dependencies = [*sources, *ROOT.glob('src/*.h'), *ROOT.glob('src/*.inc')]
     if not cached.exists() or any(p.stat().st_mtime > cached.stat().st_mtime for p in dependencies):
         flags = ['-O1','-DNV_DESKTOP_RELEASE','-DNV_DESKTOP_UI','-DNV_TOUCH_UI','-I/opt/homebrew/include','-I/opt/homebrew/include/SDL2','-L/opt/homebrew/lib','-lSDL2','-lSDL2_image','-lSDL2_ttf','-lz','-framework','OpenGL','-framework','Cocoa','-framework','QuartzCore','-Wno-deprecated-declarations']
-        for key in ('SUPABASE_URL','SUPABASE_ANON_KEY','TV_LOGIN_BASE','TRAKT_CLIENT_ID','TRAKT_CLIENT_SECRET','SIMKL_CLIENT_ID','SIMKL_APP','TMDB_API_KEY'):
+        for key in ('SUPABASE_URL','SUPABASE_ANON_KEY','TV_LOGIN_BASE','TRAKT_CLIENT_ID','SIMKL_CLIENT_ID','SIMKL_APP','TMDB_API_KEY'):
             flags.append('-DNV_'+key+'=""')
         run('cc',*[str(p.relative_to(ROOT)) for p in sources],*flags,'-o',str(cached))
     run('cp', str(cached), str(binary))

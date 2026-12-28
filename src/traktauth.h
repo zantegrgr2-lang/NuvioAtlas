@@ -1,4 +1,4 @@
-// Vincular o Trakt na propria TV, pelo fluxo de DEVICE CODE do Trakt.
+// Vincular o Trakt na propria TV com Authorization Code + PKCE.
 //
 // POR QUE ISTO EXISTE. MEDIDO na conta do dono: a RPC de credenciais do Nuvio
 // (`sync_pull_provider_credentials`) devolve tmdb, mdblist, animeskip, introdb
@@ -7,25 +7,16 @@
 // que sai o "Continuar assistindo". Esperar o app web escrever a linha na conta
 // resolveria so para quem ja usa o app web.
 //
-// O fluxo e o proprio do Trakt, o mesmo que o app web usa:
-//   POST https://api.trakt.tv/oauth/device/code  {client_id}
-//     -> {device_code, user_code, verification_url, expires_in, interval}
-//   POST /oauth/device/token  {code, client_id, client_secret}
-//     -> 200 com o token; 400 ainda nao autorizado; 409 ja usado;
-//        410 expirou; 418 negado; 429 devagar.
-//
-// DIFERENCA IMPORTANTE PARA A TELA DE LOGIN DA CONTA: o `user_code` do Trakt e
-// CURTO (8 caracteres) e o endereco e fixo. Isso da para ler da TV e digitar no
-// celular — nao precisa de QR, ao contrario dos 32 digitos hexadecimais do
-// login da conta.
+// O verifier PKCE e aleatorio, fica local ao perfil e nunca sai do token
+// exchange; nenhum client_secret e enviado por este aplicativo.
 #ifndef NV_TRAKTAUTH_H
 #define NV_TRAKTAUTH_H
 #include <stddef.h>
 
 typedef enum {
   TRA_PARADO = 0,
-  TRA_PEDINDO,     // buscando o codigo
-  TRA_AGUARDANDO,  // codigo na tela, esperando a pessoa autorizar
+  TRA_PEDINDO,     // trocando o codigo de autorizacao
+  TRA_AGUARDANDO,  // QR na tela, esperando autorizacao no navegador
   TRA_LIGADO,      // token obtido
   TRA_ERRO,
   TRA_INVALIDO     // token recusado (401) e refresh impossivel ou negado
@@ -34,14 +25,15 @@ typedef enum {
 // Comeca o fluxo num fio proprio. Idempotente enquanto um estiver em andamento.
 void traktauth_comecar(void);
 
-// Um passo. Chamar uma vez por quadro; nao bloqueia. E aqui que o poll e
-// reagendado — o intervalo vem do proprio Trakt, e sobe quando ele manda 429.
+// Um passo. Chamar uma vez por quadro; nao bloqueia. A troca do codigo e
+// executada em fio proprio.
 void traktauth_passo(unsigned agoraMs);
 
 TraEstado   traktauth_estado(void);
-const char *traktauth_codigo(void);    // user_code, para exibir
-const char *traktauth_url(void);       // verification_url
-int traktauth_restante_s(int *total);      // segundos ate o codigo vencer (-1 sem codigo); `total` = validade
+const char *traktauth_codigo(void);    // mantido para compatibilidade; sempre vazio
+const char *traktauth_url(void);       // URL curta que abre o fluxo PKCE
+int traktauth_autorizar(const char *codigo); // troca authorization code em fio proprio
+int traktauth_restante_s(int *total);  // segundos ate o login vencer (-1 sem login); `total` = validade
 const char *traktauth_erro(void);
 int traktauth_aguardando(void);
 
@@ -61,7 +53,7 @@ int  traktauth_carregar_perfil(int perfil);
 // que veio da conta pelo sync) e carrega a do perfil novo, ou nenhuma. 0 quando
 // o perfil e o mesmo. Devolve 1 quando o Trakt estava ou ficou ligado, ou seja,
 // quando as fileiras do Trakt na tela sao do perfil errado e a home tem de ser
-// remontada. Um fio de poll ou de renovacao que ainda estiver no ar termina
+// remontada. Um fio de troca ou de renovacao que ainda estiver no ar termina
 // gravando no arquivo do perfil que o pediu, nunca no novo.
 int  traktauth_trocar_perfil(int perfil);
 int  traktauth_perfil(void);

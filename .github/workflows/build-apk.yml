@@ -133,10 +133,14 @@ jobs:
           NUVIO_SUPABASE_URL: https://api.nuvio.tv
           NUVIO_SUPABASE_ANON_KEY: sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN
           TV_LOGIN_WEB_BASE_URL: https://nuvio.tv/tv-login
+          TRAKT_CLIENT_ID: 357227995
           RELEASE_RUN: ${{ github.workflow == 'Release' }}
         run: |
           if [ -n "$PROPS" ]; then
             printf '%s\n' "$PROPS" > local.properties
+            if ! grep -q '^TRAKT_CLIENT_ID=.' local.properties; then
+              printf 'TRAKT_CLIENT_ID=%s\n' "$TRAKT_CLIENT_ID" >> local.properties
+            fi
             # Mask each value: a failed compile prints every -D define in the log.
             while IFS= read -r linha; do
               v="${linha#*=}"; v="${v%$'\r'}"
@@ -145,8 +149,8 @@ jobs:
             echo "local.properties from the secret ($(grep -c '=' local.properties) keys)"
             grep -q '^NUVIO_SUPABASE_URL=.' local.properties || echo "::warning::the secret has no NUVIO_SUPABASE_URL: login stays off"
           elif [ -n "$NUVIO_SUPABASE_ANON_KEY" ] && [ "$RELEASE_RUN" != true ]; then
-            printf 'NUVIO_SUPABASE_URL=%s\nNUVIO_SUPABASE_ANON_KEY=%s\nTV_LOGIN_WEB_BASE_URL=%s\n' \
-              "$NUVIO_SUPABASE_URL" "$NUVIO_SUPABASE_ANON_KEY" "$TV_LOGIN_WEB_BASE_URL" > local.properties
+            printf 'NUVIO_SUPABASE_URL=%s\nNUVIO_SUPABASE_ANON_KEY=%s\nTV_LOGIN_WEB_BASE_URL=%s\nTRAKT_CLIENT_ID=%s\n' \
+              "$NUVIO_SUPABASE_URL" "$NUVIO_SUPABASE_ANON_KEY" "$TV_LOGIN_WEB_BASE_URL" "$TRAKT_CLIENT_ID" > local.properties
             echo "Using the public Nuvio API client configuration"
           elif [ "$RELEASE_RUN" = true ]; then
             echo "::error::no LOCAL_PROPERTIES secret: a release build needs the server keys"; exit 1

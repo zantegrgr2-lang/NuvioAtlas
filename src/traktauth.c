@@ -14,6 +14,7 @@
 #include "descoberta.h"
 #include "js.h"
 #include "jsw.h"
+#include "sha256.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,7 @@
 #include <stdatomic.h>
 #include "credfio.h"
 #include <time.h>
+#include <stdint.h>
 
 // O VINCULO E POR PERFIL: trakt-p<N>.txt e trakt-fluxo-p<N>.txt.
 //
@@ -47,24 +49,22 @@
 // de CONTA_PERFIL_MAX): dados_apagar em arquivo que nao existe custa nada.
 #define TRA_PERFIS 16
 #define TRA_BASE "https://api.trakt.tv"
-// Quando o Trakt nao manda `interval`, 5s e o que a documentacao dele sugere.
-#define TRA_POLL_PADRAO 5000u
+#define TRA_REDIRECT_URI "https://zantegrgr2-lang.github.io/NuvioAtlas/trakt-callback/"
+#define TRA_LOGIN_URL "https://zantegrgr2-lang.github.io/NuvioAtlas/trakt-login/?c="
 
 static TraEstado estado = TRA_PARADO;
-static char deviceCode[128];
-static char userCode[32];
+static char authCode[512];
 static char url[160];
+static char verifier[64];
 static char erro[200];
 static char token[300], refresh[300];
 // 1 quando o carregar achou o access token vencido no papel mas com refresh
 // valido: a renovacao sai no primeiro passo, sem esperar o primeiro 401 e sem
 // gastar as chamadas do ciclo de descoberta com uma credencial morta.
 static int renovacaoPend, desconectado;
-static unsigned pollMs = TRA_POLL_PADRAO;
-static unsigned proximoPoll, comecouMs, limiteMs;
-static unsigned esperaMs, retomarEm, recuoMs = TRA_POLL_PADRAO;
+static unsigned limiteMs, recuoMs = 5000u;
+static unsigned esperaMs, retomarEm;
 static int esperaArmada;
-static unsigned pollsPendentes;
 // Prazo em RELOGIO DE PAREDE, nao em ticks: o pedido tem de sobreviver a um
 // reinicio do app, e SDL_GetTicks zera junto com o processo.
 static long expiraEm;
@@ -74,7 +74,7 @@ static int fioVivo;
 static atomic_int fioPronto;
 
 // DE QUEM E O ESTADO ACIMA. `perfil` escolhe os arquivos; `geracao` sobe a
-// cada troca de perfil. Um fio que saiu antes da troca (poll do codigo,
+// cada troca de perfil. Um fio que saiu antes da troca (troca do codigo,
 // renovacao) volta com a resposta do perfil ANTERIOR: publicar nas variaveis
 // daqui entregaria o token do 1 ao 2 — o mesmo vazamento, so que por corrida.
 // O fio leva a geracao e o perfil de quando saiu, compara sob a trava e, se
@@ -86,10 +86,10 @@ static unsigned geracao;
 static unsigned geracaoLogout;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 // Copiados no fio principal por soltar(), antes do pthread_create: o fio nao
-// le `refresh`/`deviceCode` vivos, que a troca de perfil zera.
+// le `refresh`/`authCode` vivos, que a troca de perfil zera.
 static unsigned gerFio;
 static int perfilFio;
-static char accessFio[300], refreshFio[300], deviceCodeFio[128];
+static char accessFio[300], refreshFio[300], authCodeFio[512], verifierFio[64];
 static char origemRefreshFio[PROV_VINCULO_TAM], vinculoRefreshFio[PROV_VINCULO_TAM];
 // 1 quando o fio acabou de conseguir o token e o laco principal ainda nao o
 // aplicou. Aplicar dentro do fio mexeria em trakt.c enquanto a UI le dele.
@@ -110,6 +110,39 @@ static int  pushPendente;          // a conta ainda nao tem este token (push fal
 extern int sessao_identidade_local_copiar(char *, size_t, char *, size_t) NV_PERFIL_OPCIONAL;
 extern const char *sessao_usuario(void) NV_PERFIL_OPCIONAL;
 static char usuarioFio[80], usuarioEstado[80];
+
+static void base64url32(const unsigned char in[32], char out[44]) {
+  static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  int i, o = 0;
+  for (i = 0; i < 30; i += 3) {
+    out[o++] = t[in[i] >> 2];
+    out[o++] = t[((in[i] & 3) << 4) | (in[i + 1] >> 4)];
+    out[o++] = t[((in[i + 1] & 15) << 2) | (in[i + 2] >> 6)];
+    out[o++] = t[in[i + 2] & 63];
+  }
+  out[o++] = t[in[30] >> 2];
+  out[o++] = t[((in[30] & 3) << 4) | (in[31] >> 4)];
+  out[o++] = t[(in[31] & 15) << 2];
+  out[o] = 0;
+}
+
+static int gerarPKCE(char outVerifier[64], char outChallenge[44]) {
+  unsigned char random[32], digest[32];
+  Sha sha;
+  FILE *f = fopen("/dev/urandom", "rb");
+  int ok = f && fread(random, 1, sizeof random, f) == sizeof random;
+  if (f) fclose(f);
+  if (!ok) return 0;
+  base64url32(random, outVerifier);
+  sha_ini(&sha);
+  sha_add(&sha, (const unsigned char *)outVerifier, strlen(outVerifier));
+  sha_fim(&sha, digest);
+  base64url32(digest, outChallenge);
+  memset(random, 0, sizeof random);
+  memset(digest, 0, sizeof digest);
+  memset(&sha, 0, sizeof sha);
+  return 1;
+}
 static void usuarioCopiar(char dst[80]) {
   char jwt[3000];
   dst[0] = 0;
@@ -127,7 +160,7 @@ static int mesmaConta(const char *usuario) {
 // Uma resposta 2xx do grant refresh_token e a unica prova local de continuidade
 // do vinculo: o refresh usado pertence aquela autorizacao. Guardamos o par de
 // access tokens (velho -> novo) para o laco principal reassinar a fila antes de
-// ativar a credencial nova. Autorizacao nova por device code e credencial vinda
+// ativar a credencial nova. Autorizacao nova por PKCE e credencial vinda
 // de sync NAO entram aqui: elas podem ser outra conta.
 // Migracao de reassinatura de Salvos DURAVEL: uma linha "antiga<TAB>nova" por
 // renovacao comprovada ainda nao consumida. Sem este arquivo, uma queda entre
@@ -381,7 +414,6 @@ static void aplicarMigracoesRenovacao(const char *ativacaoNova) {
 // The worker records a delay; the frame loop starts it after the response.
 static void esperar429(int segundos) {
   unsigned ms = segundos > 0 ? (unsigned)(segundos > 2147483 ? 2147483 : segundos) * 1000u : 0;
-  if (recuoMs < pollMs) recuoMs = pollMs;
   if (recuoMs < 60000u) recuoMs *= 2;
   if (recuoMs > 60000u) recuoMs = 60000u;
   esperaMs = ms > recuoMs ? ms : recuoMs;
@@ -406,13 +438,13 @@ static char *postar(const char *caminho, const char *corpo, int *status, int *re
 
 // ---------------------------------------------------------------- disco
 
-// O PEDIDO PENDENTE vai para o disco. Sem isto o codigo do dispositivo vivia so
+// O LOGIN PENDENTE vai para o disco. Sem isto o verifier PKCE vivia so
 // na memoria: bastava o app reiniciar — ou o proprio deploy — para a
 // autorizacao feita no celular nao ter mais ninguem perguntando por ela. Foi
 // exatamente o que aconteceu: o dono autorizou e o app "nao atualizou", porque
 // a instancia que tinha pedido o codigo ja nao existia. O app web guarda o
 // mesmo estado (TraktAuthStore.saveDeviceFlow).
-// O NOME VOLTA POR VALOR, e nao num buffer estatico: os fios de poll e de
+// O NOME VOLTA POR VALOR, e nao num buffer estatico: os fios de troca e de
 // renovacao montam o nome do arquivo do perfil DELES enquanto o laco principal
 // monta o do perfil novo. Um buffer compartilhado podia trocar um pelo outro
 // no meio — gravar o token do 1 em trakt-p2.txt, que e o defeito inteiro.
@@ -429,14 +461,15 @@ static TraNome arqFluxo(int p) {
 }
 
 
-static void gravarFluxo(void) {
-  char buf[600];
-  snprintf(buf, sizeof buf, "%s\t%s\t%s\t%ld\n", deviceCode, userCode, url, expiraEm);
-  dados_gravar(arqFluxo(perfil).s, buf);
+static int gravarFluxo(void) {
+  char buf[800];
+  snprintf(buf, sizeof buf, "%s\t%s\t%s\t%ld\t%s\n",
+           authCode, verifier, url, expiraEm, "");
+  return dados_gravar(arqFluxo(perfil).s, buf);
 }
 
 static void esquecerFluxo(void) {
-  deviceCode[0] = userCode[0] = 0;
+  authCode[0] = verifier[0] = 0;
   expiraEm = 0;
   dados_apagar(arqFluxo(perfil).s);
 }
@@ -545,7 +578,7 @@ static int gravar(void) {
 // Zera o que e do perfil em memoria. NAO apaga arquivo nem mexe em trakt.c.
 static void zerarEstado(void) {
   token[0] = refresh[0] = url[0] = erro[0] = 0;
-  deviceCode[0] = userCode[0] = 0;
+  authCode[0] = verifier[0] = 0;
   expiraEm = 0;
   criadoEm = expiraSeg = 0;
   pushPendente = 0;
@@ -555,9 +588,8 @@ static void zerarEstado(void) {
   notaVinculo[0] = 0;
   notaEpocaLegada[0] = 0;
   notaRenovavel = 0;
-  comecouMs = 0;
-  pollMs = recuoMs = TRA_POLL_PADRAO;
-  esperaMs = retomarEm = proximoPoll = 0;
+  recuoMs = 5000u;
+  esperaMs = retomarEm = 0;
   esperaArmada = 0;
   estado = TRA_PARADO;
 }
@@ -607,27 +639,30 @@ fluxo:
   // Sem token, mas pode haver um pedido em andamento de antes do reinicio.
   { char *f = dados_ler(arqFluxo(perfil).s);
     if (f) {
-      char *c[4] = { f, NULL, NULL, NULL };
+      char *c[5] = { f, NULL, NULL, NULL, NULL };
       int i;
-      for (i = 1; i < 4 && c[i - 1]; i++) {
+      for (i = 1; i < 5 && c[i - 1]; i++) {
         c[i] = strchr(c[i - 1], '\t');
         if (c[i]) *c[i]++ = 0;
       }
       { char *fim = f + strlen(f);
         while (fim > f && (fim[-1] == '\n' || fim[-1] == '\r')) *--fim = 0; }
-      if (c[3]) {
+      if (c[3] && c[4] && c[1] && strlen(c[1]) == 43 &&
+          strspn(c[1], "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") == 43) {
         long agora = (long)time(NULL);
         long ate = atol(c[3]);
         if (ate > agora + 5) {
-          snprintf(deviceCode, sizeof deviceCode, "%s", c[0]);
-          snprintf(userCode, sizeof userCode, "%s", c[1]);
-          snprintf(url, sizeof url, "%s", c[2]);
+          snprintf(authCode, sizeof authCode, "%s", c[0]);
+          snprintf(verifier, sizeof verifier, "%s", c[1]);
+          snprintf(url, sizeof url, "%s", c[2] ? c[2] : "");
           expiraEm = ate;
           estado = TRA_AGUARDANDO;
-          printf("[trakt] retomando o pedido pendente (%lds restantes)\n", ate - agora);
+          printf("[trakt] retomando o login PKCE pendente (%lds restantes)\n", ate - agora);
         } else {
           dados_apagar(arqFluxo(perfil).s);
         }
+      } else {
+        dados_apagar(arqFluxo(perfil).s);
       }
       free(f);
     } }
@@ -754,84 +789,7 @@ static int fioDesconectado(void) {
 
 // ---------------------------------------------------------------- fluxo
 
-static void *fioPedir(void *u) {
-  Jsw w;
-  char *r;
-  int st = 0, retry = 0;
-  char dc[128] = "", uc[32] = "", vu[160] = "";
-  unsigned novoPoll = 0, novoLimite = 600000u;
-  (void)u;
-
-  if (!nuvem_trakt_cliente()[0] || !nuvem_trakt_segredo()[0]) {
-    // Caso de COMPILACAO, nao do usuario: o pacote saiu sem as chaves do
-    // aplicativo. Dizer isso evita a pessoa tentar de novo para sempre.
-    pthread_mutex_lock(&trava);
-    if (fioAtual() && mesmaConta(usuarioFio)) {
-      snprintf(erro, sizeof erro, "pacote sem as chaves do Trakt");
-      printf("[trakt] erro: pacote sem chaves\n"); fflush(stdout);
-      estado = TRA_ERRO;
-    }
-    pthread_mutex_unlock(&trava);
-    fioPronto = 1;
-    return NULL;
-  }
-
-  jsw_iniciar(&w);
-  jsw_obj_ini(&w);
-  jsw_cs(&w, "client_id", nuvem_trakt_cliente());
-  jsw_obj_fim(&w);
-  r = postar("/oauth/device/code", jsw_texto_final(&w), &st, &retry);
-  jsw_livre(&w);
-
-  if (r && st >= 200 && st < 300) {
-    const char *fim = r + strlen(r);
-    double intervalo, expira;
-    js_texto(r, fim, "device_code", dc, sizeof dc);
-    js_texto(r, fim, "user_code", uc, sizeof uc);
-    js_texto(r, fim, "verification_url", vu, sizeof vu);
-    intervalo = js_num(r, fim, "interval", 0);
-    expira = js_num(r, fim, "expires_in", 0);
-    if (intervalo >= 1.0 && intervalo <= 60.0) novoPoll = (unsigned)(intervalo * 1000.0);
-    if (expira > 30.0 && expira < 3600.0) novoLimite = (unsigned)(expira * 1000.0);
-  }
-  printf("[trakt] pedido de codigo HTTP %d; intervalo %u ms; validade %u ms\n",
-         st, novoPoll ? novoPoll : TRA_POLL_PADRAO, novoLimite);
-  fflush(stdout);
-  pthread_mutex_lock(&trava);
-  // Pedido de um perfil que ja nao esta na tela: o codigo nao e mostrado a
-  // ninguem, entao nao ha o que guardar.
-  if (!fioAtual() || !mesmaConta(usuarioFio)) {
-    pthread_mutex_unlock(&trava);
-    free(r);
-    fioPronto = 1;
-    return NULL;
-  }
-  erro[0] = 0;
-  snprintf(deviceCode, sizeof deviceCode, "%s", dc);
-  snprintf(userCode, sizeof userCode, "%s", uc);
-  snprintf(url, sizeof url, "%s", vu);
-  if (novoPoll) pollMs = novoPoll;
-  limiteMs = novoLimite;
-  if (!deviceCode[0] || !userCode[0]) {
-    if (st == 429) { esperar429(retry); estado = TRA_PEDINDO; }
-    else {
-      snprintf(erro, sizeof erro, i18n("nao consegui pedir o codigo ao Trakt (HTTP %d)"), st);
-      printf("[trakt] erro ao pedir codigo HTTP %d\n", st); fflush(stdout);
-      estado = TRA_ERRO;
-    }
-  } else {
-    if (!url[0]) snprintf(url, sizeof url, "https://trakt.tv/activate");
-    expiraEm = (long)time(NULL) + (long)(limiteMs / 1000u);
-    gravarFluxo();
-    estado = TRA_AGUARDANDO;
-  }
-  pthread_mutex_unlock(&trava);
-  free(r);
-  fioPronto = 1;
-  return NULL;
-}
-
-static void *fioPoll(void *u) {
+static void *fioTrocarCodigo(void *u) {
   Jsw w;
   char *r;
   int st = 0, retry = 0;
@@ -839,25 +797,32 @@ static void *fioPoll(void *u) {
 
   jsw_iniciar(&w);
   jsw_obj_ini(&w);
-  jsw_cs(&w, "code", deviceCodeFio);
+  jsw_cs(&w, "code", authCodeFio);
   jsw_cs(&w, "client_id", nuvem_trakt_cliente());
-  jsw_cs(&w, "client_secret", nuvem_trakt_segredo());
+  jsw_cs(&w, "code_verifier", verifierFio);
+  jsw_cs(&w, "redirect_uri", TRA_REDIRECT_URI);
+  jsw_cs(&w, "grant_type", "authorization_code");
   jsw_obj_fim(&w);
-  r = postar("/oauth/device/token", jsw_texto_final(&w), &st, &retry);
+  r = postar("/oauth/token", jsw_texto_final(&w), &st, &retry);
   jsw_livre(&w);
 
   pthread_mutex_lock(&trava);
   if (!mesmaConta(usuarioFio)) {
     pthread_mutex_unlock(&trava);
     free(r);
+    memset(authCodeFio, 0, sizeof authCodeFio);
+    memset(verifierFio, 0, sizeof verifierFio);
     fioPronto = 1;
     return NULL;
   }
   if (fioDesconectado()) {
-    pthread_mutex_unlock(&trava); free(r); fioPronto = 1; return NULL;
+    pthread_mutex_unlock(&trava); free(r);
+    memset(authCodeFio, 0, sizeof authCodeFio);
+    memset(verifierFio, 0, sizeof verifierFio);
+    fioPronto = 1; return NULL;
   }
   if (!fioAtual()) {
-    // O perfil mudou com o poll no ar. Autorizado: o vinculo e do perfil que
+    // O perfil mudou com a troca no ar. Autorizado: o vinculo e do perfil que
     // pediu o codigo, e vai para o arquivo DELE — o perfil em vigor nao ve
     // nada. Qualquer outra resposta e so descartada.
     char t[300], rf[300] = "";
@@ -873,12 +838,12 @@ static void *fioPoll(void *u) {
     }
     pthread_mutex_unlock(&trava);
     free(r);
+    memset(authCodeFio, 0, sizeof authCodeFio);
+    memset(verifierFio, 0, sizeof verifierFio);
     fioPronto = 1;
     return NULL;
   }
-  if (st != 400 || pollsPendentes++ % 10u == 0) {
-    printf("[trakt] poll HTTP %d\n", st); fflush(stdout);
-  }
+  printf("[trakt] troca do codigo PKCE HTTP %d\n", st); fflush(stdout);
   if (r && st >= 200 && st < 300) {
     char t[300];
     if (js_texto(r, r + strlen(r), "access_token", t, sizeof t)) {
@@ -899,34 +864,25 @@ static void *fioPoll(void *u) {
       estado = TRA_LIGADO;
     } else {
       snprintf(erro, sizeof erro, "o Trakt respondeu sem token");
+      esquecerFluxo();
       estado = TRA_ERRO;
     }
-  } else if (st == 400) {
-    recuoMs = TRA_POLL_PADRAO;
-    /* ainda nao autorizado: seguir perguntando */
-  } else if (st == 429) {
-    esperar429(retry);
-  } else if (st == 409) {
-    snprintf(erro, sizeof erro, "este código já foi usado");
+  } else {
+    snprintf(erro, sizeof erro,
+             st == 400 || st == 401
+               ? "código inválido ou expirado; tente conectar novamente"
+               : i18n("falha ao trocar o codigo (HTTP %d)"),
+             st);
     esquecerFluxo();
-    estado = TRA_ERRO;
-  } else if (st == 410) {
-    snprintf(erro, sizeof erro, "o código expirou");
-    esquecerFluxo();
-    estado = TRA_ERRO;
-  } else if (st == 418) {
-    snprintf(erro, sizeof erro, "autorizacao negada no Trakt");
-    esquecerFluxo();
-    estado = TRA_ERRO;
-  } else if (st) {
-    snprintf(erro, sizeof erro, i18n("falha ao trocar o codigo (HTTP %d)"), st);
     estado = TRA_ERRO;
   }
   if (estado == TRA_ERRO) {
-    printf("[trakt] erro no poll HTTP %d: %s\n", st, erro); fflush(stdout);
+    printf("[trakt] erro na troca PKCE HTTP %d: %s\n", st, erro); fflush(stdout);
   }
   pthread_mutex_unlock(&trava);
   free(r);
+  memset(authCodeFio, 0, sizeof authCodeFio);
+  memset(verifierFio, 0, sizeof verifierFio);
   fioPronto = 1;
   return NULL;
 }
@@ -985,8 +941,7 @@ static void *fioRenovar(void *u) {
   jsw_obj_ini(&w);
   jsw_cs(&w, "refresh_token", refreshFio);
   jsw_cs(&w, "client_id", nuvem_trakt_cliente());
-  jsw_cs(&w, "client_secret", nuvem_trakt_segredo());
-  jsw_cs(&w, "redirect_uri", "urn:ietf:wg:oauth:2.0:oob");
+  jsw_cs(&w, "redirect_uri", TRA_REDIRECT_URI);
   jsw_cs(&w, "grant_type", "refresh_token");
   jsw_obj_fim(&w);
   r = postar("/oauth/token", jsw_texto_final(&w), &st, &retry);
@@ -1085,11 +1040,12 @@ static void soltar(void *(*rotina)(void *)) {
   perfilFio = perfil;
   snprintf(accessFio, sizeof accessFio, "%s", token);
   snprintf(refreshFio, sizeof refreshFio, "%s", refresh);
+  snprintf(verifierFio, sizeof verifierFio, "%s", verifier);
   if (rotina == fioRenovar) {
     notaSelo(perfil, "", token, refresh, origemRefreshFio);
     snprintf(vinculoRefreshFio, sizeof vinculoRefreshFio, "%s", notaRenovavel ? notaVinculo : "");
   }
-  snprintf(deviceCodeFio, sizeof deviceCodeFio, "%s", deviceCode);
+  snprintf(authCodeFio, sizeof authCodeFio, "%s", authCode);
   if (pthread_create(&fio, NULL, rotina, NULL) == 0) { pthread_detach(fio); fioVivo = 1; }
   else {
     snprintf(erro, sizeof erro, "sem fio para falar com o Trakt");
@@ -1099,14 +1055,49 @@ static void soltar(void *(*rotina)(void *)) {
 }
 
 void traktauth_comecar(void) {
+  char challenge[44];
   if (estado == TRA_PEDINDO || estado == TRA_AGUARDANDO) return;
   usuarioCopiar(usuarioEstado);
   erro[0] = 0;
-  comecouMs = 0;
-  pollMs = TRA_POLL_PADRAO;
-  pollsPendentes = 0;
+  recuoMs = 5000u;
+  if (!nuvem_trakt_cliente()[0]) {
+    snprintf(erro, sizeof erro, "pacote sem Client ID do Trakt");
+    estado = TRA_ERRO;
+    return;
+  }
+  authCode[0] = 0;
+  if (!gerarPKCE(verifier, challenge)) {
+    snprintf(erro, sizeof erro, "não foi possível gerar uma chave PKCE segura");
+    estado = TRA_ERRO;
+    return;
+  }
+  snprintf(url, sizeof url, "%s%s", TRA_LOGIN_URL, challenge);
+  limiteMs = 600000u;
+  expiraEm = (long)time(NULL) + 600;
+  if (!url[0] || !gravarFluxo()) {
+    snprintf(erro, sizeof erro, "não foi possível guardar o login PKCE");
+    esquecerFluxo();
+    estado = TRA_ERRO;
+    return;
+  }
+  estado = TRA_AGUARDANDO;
+}
+
+int traktauth_autorizar(const char *codigo) {
+  size_t n;
+  if (estado != TRA_AGUARDANDO || !codigo) return 0;
+  while (*codigo == ' ' || *codigo == '\t' || *codigo == '\r' || *codigo == '\n') codigo++;
+  n = strlen(codigo);
+  while (n && (codigo[n - 1] == ' ' || codigo[n - 1] == '\t' ||
+               codigo[n - 1] == '\r' || codigo[n - 1] == '\n')) n--;
+  if (!n || n >= sizeof authCode || memchr(codigo, '\t', n) ||
+      memchr(codigo, '\r', n) || memchr(codigo, '\n', n)) return 0;
+  memcpy(authCode, codigo, n);
+  authCode[n] = 0;
+  erro[0] = 0;
   estado = TRA_PEDINDO;
-  if (!esperaMs && !esperaArmada) soltar(fioPedir);
+  soltar(fioTrocarCodigo);
+  return estado == TRA_PEDINDO;
 }
 
 void traktauth_passo(unsigned agoraMs) {
@@ -1149,9 +1140,8 @@ void traktauth_passo(unsigned agoraMs) {
     if ((int)(agoraMs - retomarEm) < 0) return;
     esperaArmada = 0;
   }
-  // PEDINDO sem fio no ar: o pedido foi feito enquanto um fio do perfil
-  // anterior ainda respondia, e soltar() recusou. Sai agora.
-  if (estado == TRA_PEDINDO) { soltar(fioPedir); return; }
+  // O codigo foi digitado enquanto um fio de outro perfil ainda respondia.
+  if (estado == TRA_PEDINDO) { soltar(fioTrocarCodigo); return; }
 
   // 401 NA SESSAO: a rede marcou a credencial como recusada. Com refresh
   // guardado, renova — uma tentativa por minuto, porque falha de transporte
@@ -1218,21 +1208,17 @@ void traktauth_passo(unsigned agoraMs) {
     fflush(stdout);
   }
 
-  if (estado != TRA_AGUARDANDO) return;
-  if (!comecouMs) comecouMs = agoraMs;
-  if (agoraMs >= proximoPoll) {
-    proximoPoll = agoraMs + pollMs;
-    soltar(fioPoll);
-  }
 }
 
 void traktauth_cancelar(void) {
-  if (estado == TRA_PEDINDO || estado == TRA_AGUARDANDO || estado == TRA_ERRO)
+  if (estado == TRA_PEDINDO || estado == TRA_AGUARDANDO || estado == TRA_ERRO) {
+    esquecerFluxo();
     estado = token[0] ? TRA_LIGADO : TRA_PARADO;
+  }
 }
 
 TraEstado   traktauth_estado(void) { return estado; }
-const char *traktauth_codigo(void) { return userCode; }
+const char *traktauth_codigo(void) { return ""; }
 const char *traktauth_url(void)    { return url; }
 int traktauth_restante_s(int *total) {
   long r = expiraEm - (long)time(NULL);

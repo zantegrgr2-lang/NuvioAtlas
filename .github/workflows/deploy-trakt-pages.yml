@@ -1,0 +1,39 @@
+name: Deploy Trakt PKCE pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "trakt-login/**"
+      - "trakt-callback/**"
+      - ".github/workflows/deploy-trakt-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: trakt-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare static callback site
+        run: |
+          mkdir -p _site
+          cp -R trakt-login trakt-callback _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

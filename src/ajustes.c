@@ -1720,6 +1720,7 @@ typedef struct {
 // Qual campo do portal esta sendo digitado: 0 = nenhum, AJ_STALKER_PORTAL ou
 // AJ_STALKER_MAC. A modal e uma so; o destino do que sair dela e isto.
 static int stCampo;
+#define AJ_TRAKT_AUTH_CODE 0x7f01
 // New credentials stay in memory until the explicit Save action.
 static struct {
   int tipo, nova, ativa, entradaInicial;
@@ -7622,6 +7623,8 @@ static const char *PST_ALFA_CHAVE  =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 static const char *PST_ALFA_APIKEY =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./+=";
+static const char *TRA_ALFA_CODIGO =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_~.";
 // O modelo leva a chave do servico no caminho: caixa mista e os sinais que
 // uma URL aceita. So minusculas baixava a caixa da chave (#390).
 static const char *PST_ALFA_MODELO =
@@ -13393,6 +13396,14 @@ static void eventoTela(const SDL_Event *e) {
     int smkAtivo = (sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO);
     DisEstado da = discord_estado();
     int disAtivo = (da == DIS_PEDINDO || da == DIS_AGUARDANDO || da == DIS_ERRO);
+    if (traAtivo && ta == TRA_AGUARDANDO &&
+        (k == SDLK_RETURN || k == SDLK_KP_ENTER)) {
+      stCampo = AJ_TRAKT_AUTH_CODE;
+      teclado_abrir_com("Código de autorização da Trakt",
+                        "Cole o código mostrado após autorizar no celular.",
+                        512, TRA_ALFA_CODIGO, NULL);
+      return;
+    }
     if (triBladeLayout() && (traAtivo || smkAtivo || disAtivo || srvVinculoAtivo())) {
       int erro = traAtivo ? ta == TRA_ERRO : smkAtivo ? sa == SMK_ERRO : disAtivo && da == DIS_ERRO, r = afVinculoEvento(k, erro);
       if (r < 0) { if (traAtivo) traktauth_cancelar(); else if (smkAtivo) simklauth_cancelar(); else if (disAtivo) discord_cancelar(); else { jellyfin_cancelar_entrada(); plex_cancelar_entrada(); } }
@@ -14009,6 +14020,15 @@ void ajustes_atualizar(float dt, Uint32 agora) {
       if(r==TECLADO_PRONTO) { if(ajPenPinDigitado(teclado_texto()))r=TECLADO_NADA;else teclado_esquecer(); }
       else { ajPenPinAsk=ajPenPinRepeat=0;teclado_esquecer(); }
       r=TECLADO_NADA;
+    }
+    if (stCampo == AJ_TRAKT_AUTH_CODE && r != TECLADO_NADA) {
+      if (r == TECLADO_PRONTO) {
+        if (!traktauth_autorizar(teclado_texto()))
+          uxNotificar("código inválido; tente conectar novamente");
+      }
+      teclado_esquecer();
+      stCampo = 0;
+      r = TECLADO_NADA;
     }
     if(ajPenPinAsk && r==TECLADO_CANCELOU)ajPenPinAsk=ajPenPinRepeat=0;
     if (afBuscaTeclado(r)) r = TECLADO_NADA;

@@ -12,7 +12,7 @@ export NUVIO_DADOS=${TMPDIR:-/tmp}/nuvio-crash-$$
 mkdir -p "$NUVIO_DADOS"
 cc src/*.c src/dts/*.c -o ${TMPDIR:-/tmp}/nuvio-crash -O0 -g \
   -DNV_SUPABASE_URL='""' -DNV_SUPABASE_ANON_KEY='""' -DNV_TV_LOGIN_BASE='""' \
-  -DNV_TRAKT_CLIENT_ID='""' -DNV_TRAKT_CLIENT_SECRET='""' \
+  -DNV_TRAKT_CLIENT_ID='""' \
   -DNV_SIMKL_CLIENT_ID='""' -DNV_SIMKL_APP='""' -DNV_TMDB_API_KEY='""' \
   -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 \
   -L/opt/homebrew/lib -lSDL2 -lSDL2_image -lSDL2_ttf \
