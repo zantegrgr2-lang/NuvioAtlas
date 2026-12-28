@@ -9175,6 +9175,7 @@ int ajustes_teclado_na_tela(void) {
 static int triForaDeTela(int op) {
   switch (op) {
     case AJ_AVANCADAS:
+    case AJ_ESCALA_COMPONENTES:
     case AJ_DEBRID_AD_TESTAR: case AJ_DEBRID_RD_TESTAR:
     case AJ_DEBRID_TB_TESTAR: case AJ_DEBRID_PM_TESTAR:
     case AJ_JF_SERVIDOR: case AJ_JF_SAIR:

@@ -13,6 +13,19 @@ static int indiceResultado(int op, int n) {
   return -1;
 }
 
+static void escalaComponentesForaDaTela(void) {
+  int interface = 0, texto = 0;
+  for (int i = 0; i < AJ_N_TELA; i++) {
+    if (TELA[i].tipo != IT_OPC) continue;
+    assert(TELA[i].op != AJ_ESCALA_COMPONENTES);
+    interface += TELA[i].op == AJ_TAMANHO_UI;
+    texto += TELA[i].op == AJ_ESCALA_TEXTO;
+  }
+  assert(interface == 1 && texto == 1);
+  assert(indiceResultado(AJ_ESCALA_COMPONENTES,
+                         ajustes_buscar("Escala dos componentes", resultados, AJ_N)) < 0);
+}
+
 /* #221 sobreviveu a reorganizacao da tela: default, escopo local, prazo
  * efetivo, entrada unica em Fontes e addons (era Reproducao ate 2.0.1) e
  * descoberta pela busca. */
@@ -631,6 +644,7 @@ static void progressoTemporadaContrato(void) {
 }
 
 int main(int argc, char **argv) {
+  escalaComponentesForaDaTela();
   progressoTemporadaContrato();
   if (argc == 2 && !strcmp(argv[1], "--progresso-temporada")) {
     valor[AJ_JF_LIGADO] = 0;
