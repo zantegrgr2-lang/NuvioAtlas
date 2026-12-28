@@ -41,6 +41,11 @@ int main(void) {
   /* Bundled art fingerprint: changed Original -> apply; unchanged -> no apply. */
   assert(iconeapp_arte_mudou(0, NULL));
   assert(iconeapp_arte_mudou(0, "original:old"));
+  for (int i=0;i<ICONEAPP_N;i++) {
+    const char *hash = strchr(iconeapp_arte_atual(i), ':');
+    assert(hash && strlen(++hash) == 12);
+    assert(strspn(hash, "0123456789abcdef") == 12);
+  }
   { char cur[64]; /* what aplicar_plataforma stamps for Original */
     selected = 0; iconeapp_aplicar_plataforma();
     snprintf(cur, sizeof cur, "%s", iconeapp_arte_atual(0));

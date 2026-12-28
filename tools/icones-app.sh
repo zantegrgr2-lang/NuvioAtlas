@@ -17,8 +17,7 @@
 #                                             igual ao ic_launcher original
 #   android/.../drawable-nodpi/banner_<id>.png     320x180, marca a 50% da altura
 #
-# Original follows the current deploy/app/icon.png branding.
-# Package launcher assets remain unchanged.
+# Atlas artwork in design/marca is the source for branded icon variants.
 #
 # Requer ImageMagick 7 (magick).
 set -euo pipefail
@@ -47,16 +46,25 @@ for spec in "a 25 60 590 690" "b 612 90 650 650" "c 1262 100 615 640"; do
     -composite -trim +repage -strip "$REC/7$1.png"
 done
 
-# Original = the "LEGACY" icon (design/marca/nuvio-legacy-icone.png, same art as
-# the Discord server). The gallery draws its own rounded tile, so the dark
-# square background is cut away from the corners.
-magick design/marca/nuvio-legacy-icone.png -alpha set -fuzz 6% -fill none \
+# The gallery draws its own rounded tile, so remove the dark square corners.
+ATLAS=design/marca/nuvio-atlas-icone.png
+magick "$ATLAS" -alpha set -fuzz 6% -fill none \
   -draw "alpha 0,0 floodfill" -filter Lanczos -resize 256x256 -strip "$ART/original.png"
+for spec in "80 deploy/app/icon.png" "80 deploy/app/icon-20.png" \
+            "130 deploy/app/icon-large.png" "130 deploy/app/icon-large-20.png" \
+            "512 deploy/app/tizen/icon.png" "192 $RES/mipmap-nodpi/ic_launcher.png"; do
+  read -r size dest <<< "$spec"
+  magick "$ATLAS" -filter Lanczos -resize "${size}x${size}" -strip "$dest"
+done
+magick deploy/app/art/marcas/logo-novo-horizontal.png -resize '250x90>' "$TMP/banner.png"
+magick -size 320x180 "xc:$FUNDO" "$TMP/banner.png" -gravity center -composite \
+  -alpha off -strip "$RES/drawable-nodpi/banner.png"
 
 # Alternative IDs match src/iconeapp.c; Original was generated above.
 LISTA="fenix:$SRC/1.webp nverde:$SRC/2.webp
 tvlaranja:$SRC/3.webp npixel:$SRC/4.png tricolor:$SRC/5.webp arco:$SRC/6.png
-tvviva:$REC/7a.png cluberetro:$REC/7b.png arcaden:$REC/7c.png"
+tvviva:design/marca/nuvio-atlas-tvviva.png cluberetro:design/marca/nuvio-atlas-cluberetro.png
+arcaden:design/marca/nuvio-atlas-arcaden.png"
 
 # Marca centrada num quadrado de lado L ocupando `pct` do lado.
 marca() {  # fonte lado pct fundo saida
