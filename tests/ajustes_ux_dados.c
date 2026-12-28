@@ -54,6 +54,84 @@ static void estilosPaginaPersistem(const char *dir) {
   memcpy(valor, antes, sizeof antes);
 }
 
+static void acentoCustom(const char *dir) {
+  static const unsigned cores[] = { 0x000000, 0xffffff, 0xff0000, 0x00ff00, 0x0000ff, 0x777777, NV_C_ACCENT >> 8 };
+  int antes[AJ_N], perfil[AJ_N], seguro = SEGURO, entrada = acentoEntrada;
+  char tem[AJ_N];
+  char caminho[1024], dirAnterior[sizeof dirAjustes];
+  unsigned rgb;
+  float c[3], tinta[3];
+  memcpy(antes, valor, sizeof antes);
+  assert(acCustomParse("FF8800", &rgb) && rgb == 0xff8800);
+  assert(acCustomParse("#aB12cd", &rgb) && rgb == 0xab12cd);
+  assert(!acCustomParse("", &rgb) && !acCustomParse("12345", &rgb));
+  assert(!acCustomParse("1234567", &rgb) && !acCustomParse("12XZ56", &rgb));
+  assert(AJ_TEMA_SEGURO == 24 && AJ_TEMA_CUSTOM != AJ_TEMA_SEGURO);
+  for (int i = 0; i < AJ_TEMA_SEGURO; i++)
+    assert(ajOpcoesListaVal(AJ_TEMA, i) == i && ajOpcoesListaIdx(AJ_TEMA, i) == i);
+  assert(nOpcoesLista(AJ_TEMA) == 25);
+  assert(ajOpcoesListaVal(AJ_TEMA, ajOpcoesListaIdx(AJ_TEMA, AJ_TEMA_CUSTOM)) == AJ_TEMA_CUSTOM);
+  assert(ajReguaMover(AJ_TEMA, AJ_TEMA_TEXTURA_SUTIL, 1, 0) == AJ_TEMA_CUSTOM);
+  assert(!ajustePortavel(AJ_ACENTO_CUSTOM_RGB) && dePerfil(AJ_ACENTO_CUSTOM_RGB));
+  SEGURO = acentoEntrada = 0;
+  valor[AJ_TEMA] = AJ_TEMA_CUSTOM;
+  for (unsigned i = 0; i < sizeof cores / sizeof *cores; i++) {
+    valor[AJ_ACENTO_CUSTOM_RGB] = (int)cores[i];
+    ajustes_acento(&c[0], &c[1], &c[2]);
+    corDeHex(cores[i], &tinta[0], &tinta[1], &tinta[2]);
+    assert(!memcmp(c, tinta, sizeof c));
+    corDeHex(ajustes_tinta_sobre_acento(), &tinta[0], &tinta[1], &tinta[2]);
+    assert(corviva_contraste(c, tinta) >= 4.5f);
+  }
+  char *json = ajustesExtras();
+  assert(json && !strstr(json, "accentCustomRgbLocal") && !strstr(json, "c_selected_theme"));
+  free(json);
+  ajustesExtrasAplicar("{\"c_settings_v1\":{\"values\":{\"c_selected_theme\":3}}}", "{}");
+  ajustes_aplicar_blob("{\"selected_theme\":\"JADE\"}");
+  assert(valor[AJ_TEMA] == AJ_TEMA_CUSTOM);
+  assert(perfilGravarVetor(1, valor));
+  valor[AJ_ACENTO_CUSTOM_RGB] = 0x010203;
+  assert(perfilGravarVetor(2, valor));
+  memcpy(perfil, valorPadrao, sizeof perfil);
+  assert(perfilLerVetor(1, perfil, tem));
+  assert(tem[AJ_TEMA] && tem[AJ_ACENTO_CUSTOM_RGB] && perfil[AJ_ACENTO_CUSTOM_RGB] == (int)cores[6]);
+  assert(perfilLerVetor(2, perfil, tem) && perfil[AJ_ACENTO_CUSTOM_RGB] == 0x010203);
+  snprintf(caminho, sizeof caminho, "%s/ajustes-p1.txt", dir); remove(caminho);
+  snprintf(caminho, sizeof caminho, "%s/ajustes-p2.txt", dir); remove(caminho);
+  ajustes_dir(dir);
+  valor[AJ_TEMA] = 2;
+  valor[AJ_ACENTO_CUSTOM_RGB] = 0x123456;
+  uxEditor = 1; uxOp = AJ_TEMA;
+  acCustomAbrir();
+  SDL_Event direita = {0};
+  direita.type = SDL_KEYDOWN;
+  direita.key.keysym.sym = SDLK_RIGHT;
+  ajustes_evento(&direita);
+  assert(acCustomValor() == 0x133456);
+  acCustomEvento(SDLK_ESCAPE);
+  assert(!acCustomAberto && valor[AJ_TEMA] == 2 && valor[AJ_ACENTO_CUSTOM_RGB] == 0x123456);
+  acCustomAbrir();
+  acCustomEvento(SDLK_RIGHT);
+  acCustomSalvar();
+  assert(valor[AJ_TEMA] == AJ_TEMA_CUSTOM && valor[AJ_ACENTO_CUSTOM_RGB] == 0x133456);
+  memcpy(valor, valorPadrao, sizeof valor);
+  ajustes_dir(dir);
+  assert(valor[AJ_TEMA] == AJ_TEMA_CUSTOM && valor[AJ_ACENTO_CUSTOM_RGB] == 0x133456);
+  acCustomAbrir();
+  acCustomEvento(SDLK_RIGHT);
+  snprintf(dirAnterior, sizeof dirAnterior, "%s", dirAjustes);
+  dirAjustes[0] = 0;
+  acCustomSalvar();
+  assert(valor[AJ_TEMA] == AJ_TEMA_CUSTOM && valor[AJ_ACENTO_CUSTOM_RGB] == 0x133456);
+  snprintf(dirAjustes, sizeof dirAjustes, "%s", dirAnterior);
+  uxCancelar();
+  snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dir);
+  remove(caminho);
+  memcpy(valor, antes, sizeof antes);
+  SEGURO = seguro;
+  acentoEntrada = entrada;
+}
+
 /* #221 sobreviveu a reorganizacao da tela: default, escopo local, prazo
  * efetivo, entrada unica em Fontes e addons (era Reproducao ate 2.0.1) e
  * descoberta pela busca. */
@@ -1004,6 +1082,7 @@ int main(int argc, char **argv) {
   autoplay202(dir);
   conexoesBufferDisco(dir);
   estilosPaginaPersistem(dir);
+  acentoCustom(dir);
   buscaECaminhos();
   bloqueadosESegredos();
 

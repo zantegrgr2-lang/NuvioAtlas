@@ -17,6 +17,7 @@ static void uxNotificar(const char *s) {
   uxAvisoAte = SDL_GetTicks() + 4500;
 }
 static void uxCancelar(void) {
+  acCustomAberto = acCustomHex = 0;
   free(uxCategorias);uxCategorias=NULL;uxNCategorias=0;
   free(uxCategoriasAbertura);uxCategoriasAbertura=NULL;
   uxEditor = uxRestaurar = uxConfirmar = uxRodape = uxAvisoRisco = 0;
@@ -363,6 +364,10 @@ static void uxAplicar(void) {
     return;
   }
   if (!uxRestaurar && inativa(uxOp)) { uxEditor = 2; return; }
+  if (uxOp == AJ_TEMA && uxPendente == AJ_TEMA_CUSTOM && !uxRestaurar) {
+    acCustomAbrir();
+    return;
+  }
   bit = uxRiscoFinal(uxOp, uxPendente);
   if (bit && !seguro_aviso_visto(bit)) {
     uxAvisoRisco = bit; uxConfirmar = 0; return;

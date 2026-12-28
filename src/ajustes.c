@@ -1054,6 +1054,7 @@ typedef enum {
   AJ_BRILHO_CARTAO,
   // Escala independente dos cartões e listas; a tipografia tem ajuste próprio.
   AJ_ESCALA_COMPONENTES,
+  AJ_ACENTO_CUSTOM_RGB,
   AJ_N
 } OpcaoId;
 #define AJ_OPENSEEK_ULT AJ_OPENSEEK_REJEITAR
@@ -1603,6 +1604,8 @@ static const AcentoFixo TEMA_ACENTO[] = {
   { 0x6468d9, 0xbec6fe, 0xb0b4cd, 0x404488, 'p' },   // 21 Índigo
   { 0, 0, 0, 0, 0 },                                 // 22 Textura
   { 0, 0, 0, 0, 0 },                                 // 23 Textura sutil
+  { 0, 0, 0, 0, 0 },                                 // 24 reserva legada
+  { 0, 0, 0, 0, 'u' },                               // 25 personalizada
 };
 #define AJ_N_TEMAS 12   // os da conta (W_TEMA)
 // OS DINAMICOS (cor viva, corviva.h) vem DEPOIS dos doze da conta, e a posicao
@@ -1618,8 +1621,9 @@ static const AcentoFixo TEMA_ACENTO[] = {
 #define AJ_TEMA_IMERSIVA    (AJ_N_TEMAS + 3)
 #define AJ_TEMA_TEXTURA     22
 #define AJ_TEMA_TEXTURA_SUTIL 23
-#define AJ_N_TEMAS_OPC      24
-#define AJ_TEMA_SEGURO      AJ_N_TEMAS_OPC
+#define AJ_TEMA_SEGURO      24
+#define AJ_TEMA_CUSTOM      25
+#define AJ_N_TEMAS_OPC      26
 // RESERVA (dono, 22/11/2026: "dinamico, rosa padrao"): onde o tema dinamico
 // nao roda (perfil seguro, indice de outra versao), o realce cai no Rosa, nao
 // no Branco. O padrao de fabrica continua Da arte.
@@ -1631,7 +1635,7 @@ static const char *V_TEMA[] = {
   "Rosa", "Dourado", "Jade", "Ouro rosé", "Azul ártico", "Grafite",
   "Da arte", "Dinâmica estilizada", "Gradiente", "Imersiva",
   "Champagne", "Sálvia", "Lavanda", "Vinho", "Petróleo", "Índigo",
-  "Textura", "Textura sutil", "Modo seguro ligado"
+  "Textura", "Textura sutil", "Modo seguro ligado", "Personalizada", "Modo seguro ligado"
 };
 _Static_assert(sizeof V_TEMA / sizeof *V_TEMA == AJ_N_TEMAS_OPC + 1,
                "V_TEMA: um nome por acento e um para o perfil seguro");
@@ -2432,6 +2436,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("ID de contribuinte do AniSkip"),
   ESC("Brilho dos cartões", V_LIGA, 2),                 // local: brilhoCartaoLocal (17/12/2026)
   ESC("Escala dos componentes", V_ESCALA_COMPONENTES, 6),
+  NUM("Cor personalizada", 0, 0xffffff, 1, ""),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2892,6 +2897,7 @@ static const char *CHAVE[] = {
   "-aniskipContribId",
   "brilhoCartaoLocal",
   "escalaComponentesLocal",
+  "accentCustomRgbLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3198,6 +3204,7 @@ static int valor[] = {
   0, /* ID de contribuinte do AniSkip: acao (aniskip-contrib.txt) */
   0, /* brilhoCartaoLocal: Ligado (17/12/2026) */
   2, /* escalaComponentesLocal: 100% */
+  0xc93c87, /* accentCustomRgbLocal */
 };
 // S-19/S-21 (fluxo08 D0oiIl): o ajuste que o pacote "Avaliar TV" do Sense
 // mudou leva a marca do Sense na linha e a frase de origem na ajuda, enquanto
@@ -3219,6 +3226,7 @@ static const int valorPadrao[] = {
   0, /* ID de contribuinte do AniSkip: acao (aniskip-contrib.txt) */
   0, /* brilhoCartaoLocal: Ligado (17/12/2026) */
   2, /* escalaComponentesLocal: 100% */
+  0xc93c87, /* accentCustomRgbLocal */
 };
 _Static_assert(sizeof valor / sizeof *valor == AJ_N,
                "valor[] fora de sincronia com o enum AJ_*");
@@ -4161,7 +4169,7 @@ static int temaEmReserva(void) {
 // LOCAL = nao existe no app web: os dinamicos e os seis fixos de 03/10. Nao
 // sobe para a conta e a conta nao o desfaz (ajustes_aplicar_blob,
 // ajustes_mesclar_blob).
-static int temaLocal(void) { return valor[AJ_TEMA] >= AJ_N_TEMAS && valor[AJ_TEMA] <= AJ_TEMA_SEGURO; }
+static int temaLocal(void) { return valor[AJ_TEMA] >= AJ_N_TEMAS && valor[AJ_TEMA] < AJ_N_TEMAS_OPC; }
 int ajustes_cor_viva(void) {
   if (SEGURO) return CORVIVA_DESLIGADA;   // qualquer tema dinamico: a cor viva anima a arte inteira
   return valor[AJ_TEMA] == AJ_TEMA_DINAMICA   ? (valor[AJ_ARTE_TOM] == 1 ? CORVIVA_SIMPLES_CLARO : CORVIVA_SIMPLES)
@@ -4376,12 +4384,15 @@ static int ajLayoutSelecionavel(void) { return !telefoneui_ativo(); }
 static int ajVidroTvModo(void) { return layout_tv_ativo(); }
 static int nValores(int op);
 static int nOpcoesLista(int op) {
+  if (op == AJ_TEMA) return AJ_N_TEMAS_OPC - 1;
   return (op == AJ_VIDRO && ajVidroTvModo()) ? 2 : nValores(op);
 }
 static int ajOpcoesListaVal(int op, int idx) {
+  if (op == AJ_TEMA && idx >= AJ_TEMA_SEGURO) return idx + 1;
   return (op == AJ_VIDRO && ajVidroTvModo()) ? (idx == 1 ? 1 : 2) : idx;
 }
 static int ajOpcoesListaIdx(int op, int v) {
+  if (op == AJ_TEMA && v > AJ_TEMA_SEGURO) return v - 1;
   return (op == AJ_VIDRO && ajVidroTvModo()) ? (v == 1 ? 1 : 0) : v;
 }
 static int ajOpcaoDisponivel(int op) {
@@ -4836,6 +4847,7 @@ int ajustes_acento_entrada(int modo) {
 static int acentoEntradaPadrao(void) {
   int i = valor[AJ_TEMA];
   if (!acentoEntrada) return 0;
+  if (i == AJ_TEMA_CUSTOM) return 0;
   return temaEmReserva() || i < 0 || i >= AJ_N_TEMAS_OPC || !TEMA_ACENTO[i].fam;
 }
 
@@ -4849,6 +4861,7 @@ void ajustes_acento(float *r, float *g, float *b) {
   if (acentoEntradaPadrao()) { corDeHex(NV_C_ACCENT >> 8, r, g, b); return; }
   if (temaEmReserva()) i = AJ_TEMA_RESERVA;
   else if (temaDinamico()) { corviva_acento(r, g, b); return; }
+  if (i == AJ_TEMA_CUSTOM) { corDeHex((unsigned)valor[AJ_ACENTO_CUSTOM_RGB], r, g, b); return; }
   if (i < 0 || i >= AJ_N_TEMAS_OPC || !TEMA_ACENTO[i].fam) i = AJ_TEMA_RESERVA;   // arquivo de outra versao
   corDeHex(TEMA_ACENTO[i].fill, r, g, b);
 }
@@ -4859,13 +4872,16 @@ static const CorvivaTokens *tokensVivos(void) {
   static float ult[3] = { -1, -1, -1 };
   static CorvivaTokens t;
   float c[3];
-  corviva_acento(&c[0], &c[1], &c[2]);
+  if (valor[AJ_TEMA] == AJ_TEMA_CUSTOM)
+    corDeHex((unsigned)valor[AJ_ACENTO_CUSTOM_RGB], &c[0], &c[1], &c[2]);
+  else corviva_acento(&c[0], &c[1], &c[2]);
   if (memcmp(c, ult, sizeof c)) { memcpy(ult, c, sizeof c); corviva_tokens(c, &t); }
   return &t;
 }
 static int temaFixoAtual(void) {
   int i = valor[AJ_TEMA];
   if (temaEmReserva()) return AJ_TEMA_RESERVA;
+  if (i == AJ_TEMA_CUSTOM) return -1;
   if (temaDinamico()) return -1;
   return (i < 0 || i >= AJ_N_TEMAS_OPC || !TEMA_ACENTO[i].fam) ? AJ_TEMA_RESERVA : i;
 }
@@ -4930,7 +4946,7 @@ unsigned ajustes_tinta_sobre_acento(void) {
   static float ultimo[3] = { -1, -1, -1 };
   static unsigned tinta;
   static int excecaoAnterior = -1;
-  int excecao = acentoEntrada != AJ_ACENTO_ENTRADA_CONTRASTE;
+  int excecao = acentoEntrada != AJ_ACENTO_ENTRADA_CONTRASTE && valor[AJ_TEMA] != AJ_TEMA_CUSTOM;
   if (excecao) {
     if (acentoEntradaPadrao()) return NV_C_ACCENT_INK >> 8;
     int tema = temaFixoAtual();
@@ -4947,7 +4963,7 @@ unsigned ajustes_tinta_sobre_acento(void) {
 }
 
 unsigned ajustes_tinta_preenchimento(int escuraLegada, int claraLegada) {
-  if ((texturaAtiva() && texturaLigada) || (temaFixoAtual() < 0 && nv_grad_ativo)) {
+  if ((texturaAtiva() && texturaLigada) || (temaFixoAtual() < 0 && valor[AJ_TEMA] != AJ_TEMA_CUSTOM && nv_grad_ativo)) {
     int tom = ajustes_acento_tinta(NULL, NULL, NULL) > 0.5f ? claraLegada : escuraLegada;
     return GFX_CINZA_RGB(tom);
   }
@@ -4964,6 +4980,8 @@ float ajustes_acento_tinta(float *r, float *g, float *b) {
   // branco a 1,4:1 no Dourado. A familia de cada fixo esta na tabela; a de um
   // dinamico e a tinta que contrasta mais (corviva_tokens) — a mesma conta.
   if (texturaAtiva()) return nv_textura_viva.tintaBranca ? 1.0f : AJ_TINTA_ESCURA;
+  if (i < 0 && valor[AJ_TEMA] == AJ_TEMA_CUSTOM)
+    return (ajustes_tinta_sobre_acento() & 255) > 128 ? 1.0f : AJ_TINTA_ESCURA;
   if (i >= 0) return TEMA_ACENTO[i].fam == 'c' ? AJ_TINTA_ESCURA : 1.0f;
   return tokensVivos()->tintaBranca ? 1.0f : AJ_TINTA_ESCURA;
 }
@@ -4993,6 +5011,13 @@ void ajustes_acento_luz(float *r, float *g, float *b) {
   // luz do fundo fica neutra, a do Branco. O rosa de reserva pinta controles,
   // nao a pagina; so quem ESCOLHEU o Rosa leva a nevoa rosa.
   if (temaEmReserva()) i = 0;
+  if (i < 0 && valor[AJ_TEMA] == AJ_TEMA_CUSTOM) {
+    const CorvivaTokens *t = tokensVivos();
+    if (r) *r = t->luz[0];
+    if (g) *g = t->luz[1];
+    if (b) *b = t->luz[2];
+    return;
+  }
   if (i >= 0) { corDeHex(TEMA_ACENTO[i].luz, r, g, b); return; }
   { const CorvivaTokens *t = tokensVivos();
     float k = nv_acento_reserva < 0.0f ? 0.0f : nv_acento_reserva > 1.0f ? 1.0f : nv_acento_reserva, n[3];
@@ -7349,7 +7374,7 @@ static int gravar(void) {
     memcpy(antes, valorPadrao, sizeof antes);
     perfilLerVetor(edPerfil, antes, tem);
     for (k = 0; k < AJ_N; k++) if (dePerfil(k) && ajustes_escopo(k) == 2 && antes[k] != valor[k]) mudouConta = 1;
-    perfilGravarVetor(edPerfil, valor);
+    if (!perfilGravarVetor(edPerfil, valor)) return 0;
     if (mudouConta) sync_marcar_ajustes_pendentes_perfil(edPerfil);
   }
   dados_marcar_sujo(0);
@@ -9179,6 +9204,7 @@ static int triForaDeTela(int op) {
   switch (op) {
     case AJ_AVANCADAS:
     case AJ_ESCALA_COMPONENTES:
+    case AJ_ACENTO_CUSTOM_RGB:
     case AJ_DEBRID_AD_TESTAR: case AJ_DEBRID_RD_TESTAR:
     case AJ_DEBRID_TB_TESTAR: case AJ_DEBRID_PM_TESTAR:
     case AJ_JF_SERVIDOR: case AJ_JF_SAIR:
@@ -13103,6 +13129,7 @@ static int ehInterruptor(int op) {
 }
 
 #include "ajustes_ux_dados.inc"
+#include "ajustes_acento_custom.inc"
 #include "ajustes_ux_interacao.inc"
 #include "ajustes_ux_perfil.inc"
 #include "ajustes_tri.inc"
@@ -13308,6 +13335,11 @@ static void eventoTela(const SDL_Event *e);
 static int ajModalAberto(void);
 void ajustes_evento(const SDL_Event *e) {
   pediuRelogio = 0;
+  if (acCustomAberto && !teclado_aberto()) {
+    if (e->type == SDL_KEYDOWN && !(e->key.repeat && (e->key.keysym.sym == SDLK_RETURN || e->key.keysym.sym == SDLK_KP_ENTER)))
+      acCustomEvento(e->key.keysym.sym);
+    return;
+  }
   if (e->type == SDL_KEYDOWN) {
     afSujo = 1;
     if (ajFolhaAbrindo() && uxOk(e->key.keysym.sym)) return;   // a folha ainda sai do relogio
@@ -14008,6 +14040,20 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   // resultado antes de ela ver (e o apelido digitado se perderia em silencio).
   if (!pessoas_aberto()) hcTecladoLer();
   { int r = pessoas_aberto() ? TECLADO_NADA : teclado_resultado();
+    if (acCustomHex && r != TECLADO_NADA) {
+      if (r == TECLADO_PRONTO) {
+        unsigned rgb;
+        if (acCustomParse(teclado_texto(), &rgb)) {
+          acCustomRgb[0] = (rgb >> 16) & 255;
+          acCustomRgb[1] = (rgb >> 8) & 255;
+          acCustomRgb[2] = rgb & 255;
+          acCustomErro = 0;
+        } else acCustomErro = 1;
+      }
+      teclado_esquecer();
+      acCustomHex = 0;
+      r = TECLADO_NADA;
+    }
 #ifndef NV_ANDROID
     if (ajFonteUrlOp && r != TECLADO_NADA) {
       int op = ajFonteUrlOp; ajFonteUrlOp = 0;
@@ -14980,6 +15026,7 @@ static void ajFolhaAviso(const char *t);
 #include "ajustes_ux_desenho.inc"
 #include "ajustes_ux_perfil_desenho.inc"
 #include "ajustes_tri_desenho.inc"
+#include "ajustes_acento_custom_desenho.inc"
 #include "ajustes_folha.inc"
 
 static void byokQrLimpar(void) {
@@ -15308,6 +15355,7 @@ static void ajDesenharTudo(Uint32 agora) {
   // tela, e tem de ficar por cima ate do cartao de vinculo.
   if (apoioAberto) { if (triBladeLayout()) ajFolhaPedir(AF_APOIO, 0); else apoioDesenhar(); }
   if (byokEditorAberto && !triBladeLayout()) byokEditorDesenhar();
+  if (acCustomAberto) acCustomDesenhar();
   if (triBladeLayout()) ajFolhaDesenhar(); else tfSumir(&ajFolha);
   if (teclado_aberto() && !teclado_folha()) teclado_desenhar(agora);
 }
@@ -15553,6 +15601,10 @@ int ajustes_teste_quadro(const char *id) {
     else if (!strcmp(id, "tri-video-editor")) { focarOpcao(AJ_TELA_ABERTURA); uxAbrirEditor(AJ_TELA_ABERTURA); }
     else if (!strcmp(id, "tri-numero")) { focarOpcao(AJ_LEG1_TAMANHO); uxAbrirEditor(AJ_LEG1_TAMANHO); }
     else if (!strcmp(id, "tri-cor")) { focarOpcao(AJ_TEMA); uxAbrirEditor(AJ_TEMA); uxPendente = 3; }
+    else if (!strcmp(id, "tri-cor-custom") || !strcmp(id, "tri-cor-custom-hex")) {
+      focarOpcao(AJ_TEMA); uxAbrirEditor(AJ_TEMA); uxPendente = AJ_TEMA_CUSTOM; acCustomAbrir();
+      if (strstr(id, "-hex")) acCustomAbrirHex();
+    }
     else if (!strcmp(id, "tri-presets")) { triUtilAbrir(TRI_U_PRESETS); }
     else if (!strcmp(id, "tri-revisao")) { triPresetPreparar(2); triUtilAbrir(TRI_U_REVISAO); triUtilVolta = TRI_U_PRESETS; }
     else if (!strcmp(id, "tri-diferentes")) { triUtilAbrir(TRI_U_DIF); }
@@ -15586,7 +15638,10 @@ int ajustes_teste_quadro(const char *id) {
     else if (!strcmp(id, "bl-topico") || strstr(id, "solido") || strstr(id, "frost") || strstr(id, "vidro")) {
       triEntrar(5); if (rotCores >= 0) triSubEntrar(rotCores);
     }
-    else if (!strcmp(id, "bl-paleta")) { triEntrar(5); if (rotCores >= 0) triSubEntrar(rotCores); focarOpcao(AJ_TEMA); uxAbrirEditor(AJ_TEMA); uxPendente = valor[AJ_TEMA]; }
+    else if (!strcmp(id, "bl-paleta") || !strcmp(id, "bl-cor-custom") || !strcmp(id, "bl-cor-custom-hex")) {
+      triEntrar(5); if (rotCores >= 0) triSubEntrar(rotCores); focarOpcao(AJ_TEMA); uxAbrirEditor(AJ_TEMA); uxPendente = valor[AJ_TEMA];
+      if (strcmp(id, "bl-paleta")) { uxPendente = AJ_TEMA_CUSTOM; acCustomAbrir(); if (strstr(id, "-hex")) acCustomAbrirHex(); }
+    }
     else if (!strcmp(id, "bl-chave")) { triEntrar(0); if (rotDurante >= 0) triSubEntrar(rotDurante); focarOpcao(AJ_PAUSA_COMENTARIOS); }
     else if (!strcmp(id, "bl-secao-longo")) {   // the focused topic row with the longest label
       triEntrar(0);
@@ -15912,7 +15967,7 @@ int ajustes_rapido_cor_definir(int i) {
   return definirTemaRapido(corTema(i));
 }
 int ajustes_rapido_cor_restaurar(int tema) {
-  if (tema < 0 || tema > AJ_TEMA_SEGURO) return 0;
+  if (tema < 0 || tema >= AJ_N_TEMAS_OPC) return 0;
   return definirTemaRapido(tema);
 }
 

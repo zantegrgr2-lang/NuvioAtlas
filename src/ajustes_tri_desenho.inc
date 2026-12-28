@@ -1046,7 +1046,7 @@ static void triPontSwatch(int v, int b) {
 // (aj2CorDin, como a regua antiga) e o icone do que ela faz.
 static void triBolinhaDin(int v, float cx, float cy, float f, float gravada) {
   static const char *const IC[5] = { "aj_pipette", "aj_blend", "aj_spotlight", "aj_paint-roller", "aj_feather" };
-  const char *ic = v == AJ_TEMA_DINAMICA ? IC[0] : v == AJ_TEMA_GRADIENTE ? IC[1] : v == AJ_TEMA_IMERSIVA ? IC[2] :
+  const char *ic = v == AJ_TEMA_CUSTOM ? IC[0] : v == AJ_TEMA_DINAMICA ? IC[0] : v == AJ_TEMA_GRADIENTE ? IC[1] : v == AJ_TEMA_IMERSIVA ? IC[2] :
                    v == AJ_TEMA_TEXTURA ? IC[3] : IC[4];
   float c1[3], c2[3], k, d = (56.0f + 10.0f * f) * aj2BolinhaK, s = 26.0f * aj2BolinhaK;
   int i;
@@ -1067,7 +1067,7 @@ static float pgPaletaNome(const char *s, float x, float y, float w);
 static void triPaletaBlade(GfxRect m) {
   static const char *const KICK[4][2] = {
     { "Claros", "Tinta escura" }, { "Profundos", "Tinta branca" },
-    { "Dinâmicas", "Só nesta TV" }, { "Textura", "Do título" } };
+    { "Dinâmicas", "Só nesta TV" }, { "Outras", "Só nesta TV" } };
   int sel = valor[uxOp], alvo = uxPendente, filas = uxOp == AJ_FUNDO_DIN_COR ? 2 : 4;
   int f, k, n;
   float x = m.x + 30.0f, w = m.w - 60.0f, y = m.y + 26.0f;

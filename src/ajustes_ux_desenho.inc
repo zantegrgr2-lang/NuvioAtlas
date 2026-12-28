@@ -615,12 +615,12 @@ static const int *ajReguaFila(int op, int f, int *n) {
         if (FUNDO_DIN_TEMA[v] == temas[k]) cores[(*n)++] = v;
     return cores;
   }
-  static const int TX[2] = { AJ_TEMA_TEXTURA, AJ_TEMA_TEXTURA_SUTIL };
+  static const int TX[3] = { AJ_TEMA_TEXTURA, AJ_TEMA_TEXTURA_SUTIL, AJ_TEMA_CUSTOM };
   switch (f) {
     case 0:  *n = 9; return REGUA_CLAROS;
     case 1:  *n = 9; return REGUA_PROFUNDOS;
     case 2:  *n = 3; return REGUA_DIN;
-    default: *n = 2; return TX;
+    default: *n = 3; return TX;
   }
 }
 static int ajReguaOnde(int op, int v, int *col) {
@@ -671,6 +671,11 @@ static void aj2Bolinha(int v, float cx, float cy, float f, float gravada, int eA
 // sem paleta, a da cena.
 static void aj2CorDin(int v, const char *url, float c1[3], float c2[3]) {
   CorvivaPaleta p;
+  if (v == AJ_TEMA_CUSTOM) {
+    corDeHex((unsigned)valor[AJ_ACENTO_CUSTOM_RGB], &c1[0], &c1[1], &c1[2]);
+    memcpy(c2, c1, sizeof(float) * 3);
+    return;
+  }
   if (url && url[0] && corviva_paleta(url, &p) && p.ok) {
     memcpy(c1, v == AJ_TEMA_DINAMICA && valor[AJ_ARTE_TOM] == 1 ? nv_acento_viva : p.acento, sizeof p.acento);
     memcpy(c2, v == AJ_TEMA_GRADIENTE ? p.grad[2] : c1, sizeof p.acento);
@@ -688,7 +693,7 @@ static void aj2CorDin(int v, const char *url, float c1[3], float c2[3]) {
 static void aj2Regua(int op, GfxRect ln, float y, float a) {
   static const char *const KICK[4][2] = {
     { "Claros", "Tinta escura" }, { "Profundos", "Tinta branca" },
-    { "Dinâmicas", "Só nesta TV" }, { "Textura", "Do título" } };
+    { "Dinâmicas", "Só nesta TV" }, { "Outras", "Só nesta TV" } };
   int sel = valor[op], alvo = uxPendente, f, k, n;
   // A coluna dos rotulos cresce ate 176 quando a linha deixa (Montserrat:
   // "ONLY ON THIS TV" pede ~170); as nove bolinhas (9 x 72) cabem do lado.
@@ -734,7 +739,7 @@ static void aj2Regua(int op, GfxRect ln, float y, float a) {
       // o nome agora encolhe para a largura que sobra (maxT).
       { static const char *const IC[5] = { "aj_pipette", "aj_blend", "aj_spotlight", "aj_paint-roller", "aj_feather" };
         const char *nome = V_TEMA[v], *url = ajFundoArte();
-        const char *ic = v == AJ_TEMA_DINAMICA ? IC[0] : v == AJ_TEMA_GRADIENTE ? IC[1] : v == AJ_TEMA_IMERSIVA ? IC[2] :
+        const char *ic = v == AJ_TEMA_CUSTOM ? IC[0] : v == AJ_TEMA_DINAMICA ? IC[0] : v == AJ_TEMA_GRADIENTE ? IC[1] : v == AJ_TEMA_IMERSIVA ? IC[2] :
                          v == AJ_TEMA_TEXTURA ? IC[3] : IC[4];
         TxtLinha t = ajTxtC(TXT_V2_SEG, nome, maxT);
         float w = 7 + 42 + 10 + t.w + 18, c1[3], c2[3];
