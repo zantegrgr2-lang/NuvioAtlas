@@ -4079,7 +4079,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   // vira degrade aqui. Quem escurece ou mistura o destaque (ar*0.8) nao casa e
   // segue chapado, que e o certo: aquilo ja e outra cor. Tres comparacoes por
   // retangulo, e so com o degrade ligado.
-  if (nv_grad_ativo && (modo == GFX_COR || modo == GFX_ANEL) &&
+  if (!ajustes_acento_player_ativo() && nv_grad_ativo && (modo == GFX_COR || modo == GFX_ANEL) &&
       cr == nv_acento_viva[0] && cg == nv_acento_viva[1] && cb == nv_acento_viva[2])
     modo = modo == GFX_COR ? GFX_COR_GRAD : GFX_ANEL_GRAD;
   // TEXTURA, pela mesma assinatura: todo GFX_COR CHEIO (alfa >= 0,9) na cor
@@ -4088,7 +4088,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   // e lavagem de foco nao casam: ficam na cor lisa, que e o Da arte.
   // O recorte entra em "cover" no rect: a janela do titulo (3,2:1) inteira
   // numa pilula, uma faixa dela numa barra fina.
-  else if (txTex && modo == GFX_COR && ca * gfx_opacidade_grupo >= 0.9f && r.w > 0.0f && r.h > 0.0f &&
+  else if (!ajustes_acento_player_ativo() && txTex && modo == GFX_COR && ca * gfx_opacidade_grupo >= 0.9f && r.w > 0.0f && r.h > 0.0f &&
            cr == nv_acento_viva[0] && cg == nv_acento_viva[1] && cb == nv_acento_viva[2]) {
     float A = r.w / r.h, vw = txJan[2], vh;
     if (vw * txAsp / txJan[3] > A) vw = txJan[3] * A / txAsp;   // recorte mais largo que o rect

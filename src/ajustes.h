@@ -302,6 +302,9 @@ void ajustes_acento(float *r, float *g, float *b);
 // Passe 0 para sair. Devolve o estado anterior.
 enum { AJ_ACENTO_ENTRADA_PADRAO = 1, AJ_ACENTO_ENTRADA_CONTRASTE };
 int ajustes_acento_entrada(int modo);
+// Scope the player's independent accent to its drawing calls; return the previous scope.
+int ajustes_acento_player_contexto(int ativo);
+int ajustes_acento_player_ativo(void);
 // 0 = tema fixo; CORVIVA_SIMPLES ("Da arte"), _GRADIENTE, _IMERSIVA,
 // _TEXTURA ou _TEXTURA_SUTIL: o destaque segue a arte do titulo em cena
 // (corviva.h). Sao LOCAIS: nao sobem para a conta e a conta nao os desfaz (ver

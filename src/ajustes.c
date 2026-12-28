@@ -1055,6 +1055,8 @@ typedef enum {
   // Escala independente dos cartões e listas; a tipografia tem ajuste próprio.
   AJ_ESCALA_COMPONENTES,
   AJ_ACENTO_CUSTOM_RGB,
+  AJ_PLR_ACENTO,
+  AJ_PLR_ACENTO_RGB,
   AJ_N
 } OpcaoId;
 #define AJ_OPENSEEK_ULT AJ_OPENSEEK_REJEITAR
@@ -1101,6 +1103,17 @@ static const char *V_FUNDO_DIN_COR[] = {
   "Esmeralda", "Sálvia", "Jade", "Petróleo", "Azul ártico", "Oceano", "Índigo",
   "Lavanda", "Violeta", "Grafite"
 };
+static const char *V_PLR_ACENTO[] = {
+  "Padrão", "Aparência", "Branco", "Carmesim", "Oceano", "Violeta", "Esmeralda", "Âmbar",
+  "Rosa", "Dourado", "Jade", "Ouro rosé", "Azul ártico", "Grafite",
+  "Champagne", "Sálvia", "Lavanda", "Vinho", "Petróleo", "Índigo", "Personalizada"
+};
+static const int PLR_ACENTO_TEMA[] = { 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21 };
+#define PLR_ACENTO_CUSTOM 20
+_Static_assert(sizeof V_PLR_ACENTO / sizeof *V_PLR_ACENTO == PLR_ACENTO_CUSTOM + 1,
+               "V_PLR_ACENTO fora de sincronia");
+_Static_assert(sizeof PLR_ACENTO_TEMA / sizeof *PLR_ACENTO_TEMA == PLR_ACENTO_CUSTOM,
+               "PLR_ACENTO_TEMA fora de sincronia");
 static const unsigned char FUNDO_DIN_TEMA[] = { 1, 19, 6, 5, 7, 16, 9, 4, 17, 8, 20, 10, 2, 21, 18, 3, 11 };
 #define FUNDO_DIN_N_COR ((int)(sizeof FUNDO_DIN_TEMA / sizeof *FUNDO_DIN_TEMA))
 #define FUNDO_DIN_COR_PADRAO 12   // Oceano
@@ -2437,6 +2450,8 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Brilho dos cartões", V_LIGA, 2),                 // local: brilhoCartaoLocal (17/12/2026)
   ESC("Escala dos componentes", V_ESCALA_COMPONENTES, 6),
   NUM("Cor personalizada", 0, 0xffffff, 1, ""),
+  ESC("Cor de destaque", V_PLR_ACENTO, PLR_ACENTO_CUSTOM + 1),
+  NUM("Cor personalizada", 0, 0xffffff, 1, ""),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2898,6 +2913,8 @@ static const char *CHAVE[] = {
   "brilhoCartaoLocal",
   "escalaComponentesLocal",
   "accentCustomRgbLocal",
+  "playerAccentLocal",
+  "playerAccentRgbLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3205,6 +3222,8 @@ static int valor[] = {
   0, /* brilhoCartaoLocal: Ligado (17/12/2026) */
   2, /* escalaComponentesLocal: 100% */
   0xc93c87, /* accentCustomRgbLocal */
+  0, /* playerAccentLocal: preserve the existing player appearance */
+  0xc93c87, /* playerAccentRgbLocal */
 };
 // S-19/S-21 (fluxo08 D0oiIl): o ajuste que o pacote "Avaliar TV" do Sense
 // mudou leva a marca do Sense na linha e a frase de origem na ajuda, enquanto
@@ -3227,6 +3246,8 @@ static const int valorPadrao[] = {
   0, /* brilhoCartaoLocal: Ligado (17/12/2026) */
   2, /* escalaComponentesLocal: 100% */
   0xc93c87, /* accentCustomRgbLocal */
+  0,
+  0xc93c87,
 };
 _Static_assert(sizeof valor / sizeof *valor == AJ_N,
                "valor[] fora de sincronia com o enum AJ_*");
@@ -4839,6 +4860,15 @@ void ajustes_definir_p2p_ligado(int ligado) { int a = valor[AJ_P2P_LIGADO]; valo
 // arte para seguir, ou a reserva) e o $accent do Pencil (NV_C_ACCENT). Um tema
 // fixo escolhido continua valendo.
 static int acentoEntrada;
+static int acentoPlayer;
+int ajustes_acento_player_contexto(int ativo) {
+  int anterior = acentoPlayer;
+  acentoPlayer = ativo != 0;
+  return anterior;
+}
+int ajustes_acento_player_ativo(void) {
+  return acentoPlayer && valor[AJ_PLR_ACENTO] > 0 && valor[AJ_PLR_ACENTO] <= PLR_ACENTO_CUSTOM;
+}
 int ajustes_acento_entrada(int modo) {
   int anterior = acentoEntrada;
   acentoEntrada = modo;
@@ -4858,6 +4888,13 @@ static int acentoEntradaPadrao(void) {
 // chamam esta funcao, varias vezes por quadro: nenhuma conta mora aqui.
 void ajustes_acento(float *r, float *g, float *b) {
   int i = valor[AJ_TEMA];
+  if (ajustes_acento_player_ativo() && valor[AJ_PLR_ACENTO] != 1) {
+    int escolha = valor[AJ_PLR_ACENTO];
+    unsigned cor = escolha == PLR_ACENTO_CUSTOM ? (unsigned)valor[AJ_PLR_ACENTO_RGB]
+                                                  : TEMA_ACENTO[PLR_ACENTO_TEMA[escolha]].fill;
+    corDeHex(cor, r, g, b);
+    return;
+  }
   if (acentoEntradaPadrao()) { corDeHex(NV_C_ACCENT >> 8, r, g, b); return; }
   if (temaEmReserva()) i = AJ_TEMA_RESERVA;
   else if (temaDinamico()) { corviva_acento(r, g, b); return; }
@@ -4887,7 +4924,7 @@ static int temaFixoAtual(void) {
 }
 static int texturaLigada;
 static int texturaAtiva(void) {
-  return !SEGURO && (valor[AJ_TEMA] == AJ_TEMA_TEXTURA || valor[AJ_TEMA] == AJ_TEMA_TEXTURA_SUTIL) &&
+  return !ajustes_acento_player_ativo() && !SEGURO && (valor[AJ_TEMA] == AJ_TEMA_TEXTURA || valor[AJ_TEMA] == AJ_TEMA_TEXTURA_SUTIL) &&
          nv_textura_viva.ok;
 }
 
@@ -4946,6 +4983,19 @@ unsigned ajustes_tinta_sobre_acento(void) {
   static float ultimo[3] = { -1, -1, -1 };
   static unsigned tinta;
   static int excecaoAnterior = -1;
+  if (ajustes_acento_player_ativo()) {
+    static float ultimoPlayer[3] = { -1, -1, -1 };
+    static unsigned tintaPlayer;
+    const float preto[3] = { 0, 0, 0 }, branco[3] = { 1, 1, 1 };
+    float fundo[3];
+    ajustes_acento(&fundo[0], &fundo[1], &fundo[2]);
+    if (memcmp(ultimoPlayer, fundo, sizeof fundo)) {
+      tintaPlayer = corviva_contraste(fundo, preto) >= corviva_contraste(fundo, branco)
+                  ? 0 : GFX_CINZA_RGB(255);
+      memcpy(ultimoPlayer, fundo, sizeof fundo);
+    }
+    return tintaPlayer;
+  }
   int excecao = acentoEntrada != AJ_ACENTO_ENTRADA_CONTRASTE && valor[AJ_TEMA] != AJ_TEMA_CUSTOM;
   if (excecao) {
     if (acentoEntradaPadrao()) return NV_C_ACCENT_INK >> 8;
@@ -4963,6 +5013,7 @@ unsigned ajustes_tinta_sobre_acento(void) {
 }
 
 unsigned ajustes_tinta_preenchimento(int escuraLegada, int claraLegada) {
+  if (ajustes_acento_player_ativo()) return ajustes_tinta_sobre_acento();
   if ((texturaAtiva() && texturaLigada) || (temaFixoAtual() < 0 && valor[AJ_TEMA] != AJ_TEMA_CUSTOM && nv_grad_ativo)) {
     int tom = ajustes_acento_tinta(NULL, NULL, NULL) > 0.5f ? claraLegada : escuraLegada;
     return GFX_CINZA_RGB(tom);
@@ -4973,6 +5024,8 @@ unsigned ajustes_tinta_preenchimento(int escuraLegada, int claraLegada) {
 float ajustes_acento_tinta(float *r, float *g, float *b) {
   int i = temaFixoAtual();
   ajustes_acento(r, g, b);
+  if (ajustes_acento_player_ativo())
+    return (ajustes_tinta_sobre_acento() & 255) / 255.0f;
   if (acentoEntradaPadrao())
     return ajustes_tinta_sobre_acento() == (NV_C_ACCENT_INK >> 8) ? 1.0f : AJ_TINTA_ESCURA;
   // TINTA ESCURA NOS CLAROS (dono, 03/10/2026), no lugar da regra de 21/09 ("se
@@ -4985,7 +5038,10 @@ float ajustes_acento_tinta(float *r, float *g, float *b) {
   if (i >= 0) return TEMA_ACENTO[i].fam == 'c' ? AJ_TINTA_ESCURA : 1.0f;
   return tokensVivos()->tintaBranca ? 1.0f : AJ_TINTA_ESCURA;
 }
-int ajustes_tinta_foco(void)  { return ajustes_acento_tinta(NULL, NULL, NULL) > 0.5f ? 255 : 18; }
+int ajustes_tinta_foco(void)  {
+  if (ajustes_acento_player_ativo()) return (int)(ajustes_tinta_sobre_acento() & 255);
+  return ajustes_acento_tinta(NULL, NULL, NULL) > 0.5f ? 255 : 18;
+}
 // Secundario sobre realce colorido: 238, nao 225 — a 3 m, sobre rosa, 225
 // ja lia como cinza (dono, 21/09/2026).
 int ajustes_tinta_foco2(void) { return ajustes_acento_tinta(NULL, NULL, NULL) > 0.5f ? 238 : 60; }
@@ -9205,6 +9261,7 @@ static int triForaDeTela(int op) {
     case AJ_AVANCADAS:
     case AJ_ESCALA_COMPONENTES:
     case AJ_ACENTO_CUSTOM_RGB:
+    case AJ_PLR_ACENTO_RGB:
     case AJ_DEBRID_AD_TESTAR: case AJ_DEBRID_RD_TESTAR:
     case AJ_DEBRID_TB_TESTAR: case AJ_DEBRID_PM_TESTAR:
     case AJ_JF_SERVIDOR: case AJ_JF_SAIR:
@@ -14897,7 +14954,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_LEG_TEMPORARIA:
     case AJ_PAUSA_COMENTARIOS: case AJ_PAUSA_NOTAS: case AJ_PAUSA_ELENCO: case AJ_PAUSA_AMBIENTE:
     case AJ_LEG_ASS_PESO:
-    case AJ_AUD_LINGUA: case AJ_AUD_LINGUA2: case AJ_PAUSA_OVERLAY: case AJ_PLR_CLASSIF: case AJ_TELA_ABERTURA: case AJ_ABERTURA_ADDON: case AJ_ABERTURA_FUNDO: case AJ_ABERTURA_ESTILO: case AJ_FONTE_MANUAL:
+    case AJ_AUD_LINGUA: case AJ_AUD_LINGUA2: case AJ_PLR_ACENTO: case AJ_PAUSA_OVERLAY: case AJ_PLR_CLASSIF: case AJ_TELA_ABERTURA: case AJ_ABERTURA_ADDON: case AJ_ABERTURA_FUNDO: case AJ_ABERTURA_ESTILO: case AJ_FONTE_MANUAL:
     case AJ_PLR_FORMATO: case AJ_PLR_FORMATO_POS: case AJ_PLR_CODEC:
     case AJ_FONTE_AUTO: case AJ_FONTE_REPOR: case AJ_FONTE_TEXTO: case AJ_FONTE_ORDEM_ADDON: case AJ_SELOS_CORES: case AJ_SOURCE_BADGE_POSITION: case AJ_FONTE_TOCAR_CONFERINDO: case AJ_FONTE_AQUECER: case AJ_FONTE_CONFERIR_VARIAS: case AJ_FONTE_PREPARAR: case AJ_FONTE_PRECARREGAR:
     case AJ_FONTE_GRUPO: case AJ_FONTE_GRUPO_SESSOES:

@@ -364,7 +364,8 @@ static void uxAplicar(void) {
     return;
   }
   if (!uxRestaurar && inativa(uxOp)) { uxEditor = 2; return; }
-  if (uxOp == AJ_TEMA && uxPendente == AJ_TEMA_CUSTOM && !uxRestaurar) {
+  if (!uxRestaurar && ((uxOp == AJ_TEMA && uxPendente == AJ_TEMA_CUSTOM) ||
+                       (uxOp == AJ_PLR_ACENTO && uxPendente == PLR_ACENTO_CUSTOM))) {
     acCustomAbrir();
     return;
   }

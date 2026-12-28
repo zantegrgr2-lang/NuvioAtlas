@@ -1,6 +1,7 @@
 /* Editor local: rascunho RGB, confirmado junto com a escolha do tema. */
 static int acCustomAberto, acCustomCampo, acCustomHex, acCustomErro;
 static int acCustomRgb[3], acCustomTemaOriginal, acCustomCorOriginal, acCustomEdPerfil;
+static int acCustomOp, acCustomRgbOp;
 static NvPerfilSessao acCustomSessao;
 
 static unsigned acCustomValor(void) {
@@ -8,12 +9,14 @@ static unsigned acCustomValor(void) {
 }
 
 static void acCustomAbrir(void) {
-  unsigned rgb = (unsigned)valor[AJ_ACENTO_CUSTOM_RGB];
+  acCustomOp = uxOp == AJ_PLR_ACENTO ? AJ_PLR_ACENTO : AJ_TEMA;
+  acCustomRgbOp = acCustomOp == AJ_PLR_ACENTO ? AJ_PLR_ACENTO_RGB : AJ_ACENTO_CUSTOM_RGB;
+  unsigned rgb = (unsigned)valor[acCustomRgbOp];
   acCustomRgb[0] = (rgb >> 16) & 255;
   acCustomRgb[1] = (rgb >> 8) & 255;
   acCustomRgb[2] = rgb & 255;
-  acCustomTemaOriginal = valor[AJ_TEMA];
-  acCustomCorOriginal = valor[AJ_ACENTO_CUSTOM_RGB];
+  acCustomTemaOriginal = valor[acCustomOp];
+  acCustomCorOriginal = valor[acCustomRgbOp];
   acCustomEdPerfil = edPerfil;
   acCustomSessao = nv_perfil_sessao_ler();
   acCustomCampo = acCustomHex = acCustomErro = 0;
@@ -45,8 +48,8 @@ static void acCustomAbrirHex(void) {
 }
 
 static void acCustomSalvar(void) {
-  int tema = valor[AJ_TEMA], rgb = valor[AJ_ACENTO_CUSTOM_RGB];
-  int hTema = herdado[AJ_TEMA], hRgb = herdado[AJ_ACENTO_CUSTOM_RGB];
+  int tema = valor[acCustomOp], rgb = valor[acCustomRgbOp];
+  int hTema = herdado[acCustomOp], hRgb = herdado[acCustomRgbOp];
   if (!nv_perfil_sessao_atual(acCustomSessao) || edPerfil != acCustomEdPerfil || pfBloqueado() ||
       tema != acCustomTemaOriginal || rgb != acCustomCorOriginal) {
     uxCancelar();
@@ -54,23 +57,23 @@ static void acCustomSalvar(void) {
     return;
   }
   if (!edPerfil && perfis_ativo() == herdPerfil) {
-    herdado[AJ_TEMA] = 0;
-    herdado[AJ_ACENTO_CUSTOM_RGB] = 0;
+    herdado[acCustomOp] = 0;
+    herdado[acCustomRgbOp] = 0;
   }
-  valor[AJ_TEMA] = AJ_TEMA_CUSTOM;
-  valor[AJ_ACENTO_CUSTOM_RGB] = (int)acCustomValor();
+  valor[acCustomOp] = acCustomOp == AJ_PLR_ACENTO ? PLR_ACENTO_CUSTOM : AJ_TEMA_CUSTOM;
+  valor[acCustomRgbOp] = (int)acCustomValor();
   ajOrigem = ajOrigemDireto;
   int ok = gravar();
   ajOrigem = 0;
   if (!ok) {
-    valor[AJ_TEMA] = tema;
-    valor[AJ_ACENTO_CUSTOM_RGB] = rgb;
-    herdado[AJ_TEMA] = hTema;
-    herdado[AJ_ACENTO_CUSTOM_RGB] = hRgb;
+    valor[acCustomOp] = tema;
+    valor[acCustomRgbOp] = rgb;
+    herdado[acCustomOp] = hTema;
+    herdado[acCustomRgbOp] = hRgb;
     uxNotificar("Não foi possível salvar. O valor anterior foi mantido.");
     return;
   }
-  riscoNotar(AJ_TEMA, tema);
+  riscoNotar(acCustomOp, tema);
   uxCancelar();
   uxNotificar("Ajuste salvo nesta TV.");
 }

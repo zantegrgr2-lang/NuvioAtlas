@@ -104,7 +104,7 @@ static void pilulaFoco(GfxRect r, float a, int video) {
   ajustes_acento(&ar, &ag, &ab);
   gfx_rect((GfxRect){ r.x - 22.0f, r.y - 4.0f, r.w + 44.0f, r.h + 40.0f }, 0, GFX_SOMBRA,
            1.0f, 0, 0, 0.5f, ar, ag, ab, 0.42f * a);
-  if (video && !ajustes_vidro())
+  if (video && !ajustes_vidro() && !ajustes_acento_player_ativo())
     gfx_cor(r, 0.5f, ar, ag, ab, (0.30f + 0.45f * ajustes_vidro_opacidade()) * a);
   else gfx_cor(r, 0.5f, ar, ag, ab, a);
 }
@@ -395,8 +395,17 @@ void plrui_barra(float x, float y, float w, float frac, float buf, int foco,
   if (w * frac > 0.5f) {
     float fw = w * frac, pos[2] = { 0.0f, 1.0f };
     unsigned cor[2];
-    cor[0] = tokAlfa(NV_C_TEXT_SECONDARY, a);
-    cor[1] = tokAlfa(NV_C_TEXT_PRIMARY, a);
+    if (ajustes_acento_player_ativo()) {
+      float r, g, b;
+      ajustes_acento(&r, &g, &b);
+      unsigned rgb = ((unsigned)(r * 255.0f + 0.5f) << 24) |
+                     ((unsigned)(g * 255.0f + 0.5f) << 16) |
+                     ((unsigned)(b * 255.0f + 0.5f) << 8);
+      cor[0] = cor[1] = tokAlfa(rgb, a);
+    } else {
+      cor[0] = tokAlfa(NV_C_TEXT_SECONDARY, a);
+      cor[1] = tokAlfa(NV_C_TEXT_PRIMARY, a);
+    }
     gfx_degrade((GfxRect){ x, yy, fw, h }, fw < h ? fw * 0.5f : h * 0.5f, 1, 2, pos, cor);
   }
   for (i = 0; i < nCaps; i++)

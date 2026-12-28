@@ -791,10 +791,12 @@ static void cartaoCentro(Uint32 agora) {
 }
 
 void plrilha_desenhar(Uint32 agora) {
+  int anterior = ajustes_acento_player_contexto(player_aberto());
   ESCALA_INI();
   plrilha_desenharCorpo_(agora);
   cartaoCentro(agora);
   ESCALA_FIM();
+  ajustes_acento_player_contexto(anterior);
 }
 
 // M12a: o aviso que acaba sem OSD embaixo devolve a pilula a capsula em 180 ms

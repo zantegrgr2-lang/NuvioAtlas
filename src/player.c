@@ -611,9 +611,7 @@ static int  opcoesAberta(void);
 static float opcoesVeuA(void);
 static int  ativarAcaoInterna(int i, int repetiu);
 
-// UMA COR DE ACENTO SO NO PLAYER (Glass UI): ajustes_acento(), a mesma das
-// ilhas. Havia duas contas (botao_cor_foco aqui, a mistura de 74% no
-// pos-reproducao e nas faixas) e o mesmo tema saia em dois tons na mesma tela.
+// The player drawing scope selects its own accent or the appearance accent.
 static void corFocoPlayer(float *r, float *g, float *b) { ajustes_acento(r, g, b); }
 
 // Instante em que a IMAGEM comecou (nao a abertura da tela: entre uma coisa e
@@ -11524,7 +11522,13 @@ static void avisarTruehd(Uint32 agora) {
 }
 #endif
 
+static void player_desenharCorpo(Uint32 agora);
 void player_desenhar(Uint32 agora) {
+  int anterior = ajustes_acento_player_contexto(1);
+  player_desenharCorpo(agora);
+  ajustes_acento_player_contexto(anterior);
+}
+static void player_desenharCorpo(Uint32 agora) {
   if (!player_visivel()) return;
   // Keep the established reading windows while their island content is hidden.
   // The player has one replaceable toast slot; no second queue is needed.
@@ -13225,7 +13229,14 @@ static void barraProgressoF11(float x, float y, float w, float frac, float bufFr
             GFX_TOK_RGB(NV_C_TEXT_PRIMARY), 0.24f * a);
   if (w * frac >= 1) {
     const float pos[2] = { 0.0f, 1.0f };
-    const unsigned base = NV_C_TEXT_PRIMARY & ~255u;
+    unsigned base = NV_C_TEXT_PRIMARY & ~255u;
+    if (ajustes_acento_player_ativo()) {
+      float r, g, b;
+      ajustes_acento(&r, &g, &b);
+      base = ((unsigned)(r * 255.0f + 0.5f) << 24) |
+             ((unsigned)(g * 255.0f + 0.5f) << 16) |
+             ((unsigned)(b * 255.0f + 0.5f) << 8);
+    }
     const unsigned cor[2] = { base | (unsigned)lroundf(255.0f * BARRA_INICIO_A * a),
                               base | (unsigned)lroundf(255.0f * a) };
     gfx_degrade((GfxRect){x, yy, w * frac, h}, w * frac >= h ? h * 0.5f : 0, 1, 2, pos, cor);
@@ -13584,12 +13595,17 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       float inR = (float)((NV_C_OSK_FOCUS_INK >> 24) & 255) / 255.0f;
       float inG = (float)((NV_C_OSK_FOCUS_INK >> 16) & 255) / 255.0f;
       float inB = (float)((NV_C_OSK_FOCUS_INK >> 8) & 255) / 255.0f;
+      if (ajustes_acento_player_ativo()) inR = inG = inB = ajustes_tinta_foco() / 255.0f;
       float kr = anim_mistura(fgR, inR, f);
       float kg = anim_mistura(fgG, inG, f);
       float kb = anim_mistura(fgB, inB, f);
       if (f > 0.02f) {
         if (toque) plrui_pilula_foco(r, alpha * f);
-        else gfx_cor(r, 0.5f, GFX_TOK_RGB(NV_C_OSK_FOCUS_PAPER), alpha * f);
+        else if (ajustes_acento_player_ativo()) {
+          float cr, cg, cb;
+          ajustes_acento(&cr, &cg, &cb);
+          gfx_cor(r, 0.5f, cr, cg, cb, alpha * f);
+        } else gfx_cor(r, 0.5f, GFX_TOK_RGB(NV_C_OSK_FOCUS_PAPER), alpha * f);
       }
       if (toque && f < 0.98f) plrui_disco_osd(r, alpha * (1.0f - f));
       float tamanho = toque ? 64.0f / gfx_escala_ui() : anim_mistura(22.0f, 20.0f, f);

@@ -132,6 +132,90 @@ static void acentoCustom(const char *dir) {
   acentoEntrada = entrada;
 }
 
+static void testarAcentoPlayer(const char *dir) {
+  int antes[AJ_N], perfil[AJ_N], seguro = SEGURO, contexto = acentoPlayer;
+  char tem[AJ_N], caminho[1024], dirAnterior[sizeof dirAjustes];
+  float global[3], cor[3], tinta[3];
+  memcpy(antes, valor, sizeof antes);
+  SEGURO = 0;
+  assert(valorPadrao[AJ_PLR_ACENTO] == 0 && OPCOES[AJ_PLR_ACENTO].n == 21);
+  assert(dePerfil(AJ_PLR_ACENTO) && dePerfil(AJ_PLR_ACENTO_RGB));
+  assert(!ajustePortavel(AJ_PLR_ACENTO) && !ajusteAparelho(AJ_PLR_ACENTO));
+  assert(!ajustePortavel(AJ_PLR_ACENTO_RGB) && !ajusteAparelho(AJ_PLR_ACENTO_RGB));
+  valor[AJ_TEMA] = 2;
+  valor[AJ_PLR_ACENTO] = 0;
+  ajustes_acento_player_contexto(0);
+  ajustes_acento(&global[0], &global[1], &global[2]);
+  ajustes_acento_player_contexto(1);
+  ajustes_acento(&cor[0], &cor[1], &cor[2]);
+  assert(!memcmp(global, cor, sizeof cor));
+  valor[AJ_PLR_ACENTO] = 1;
+  ajustes_acento(&cor[0], &cor[1], &cor[2]);
+  assert(!memcmp(global, cor, sizeof cor));
+  for (int i = 2; i < PLR_ACENTO_CUSTOM; i++) {
+    valor[AJ_PLR_ACENTO] = i;
+    ajustes_acento(&cor[0], &cor[1], &cor[2]);
+    corDeHex(TEMA_ACENTO[PLR_ACENTO_TEMA[i]].fill, &tinta[0], &tinta[1], &tinta[2]);
+    assert(!memcmp(cor, tinta, sizeof cor));
+    corDeHex(ajustes_tinta_sobre_acento(), &tinta[0], &tinta[1], &tinta[2]);
+    assert(corviva_contraste(cor, tinta) >= 4.5f);
+  }
+  valor[AJ_PLR_ACENTO] = 3;
+  ajustes_acento(&cor[0], &cor[1], &cor[2]);
+  valor[AJ_TEMA] = 3;
+  ajustes_acento(&tinta[0], &tinta[1], &tinta[2]);
+  assert(!memcmp(cor, tinta, sizeof cor));
+  valor[AJ_TEMA] = 2;
+  ajustes_acento_player_contexto(0);
+  ajustes_acento(&cor[0], &cor[1], &cor[2]);
+  assert(!memcmp(global, cor, sizeof cor));
+
+  valor[AJ_PLR_ACENTO_RGB] = 0x777777;
+  ajustes_dir(dir);
+  valor[AJ_TEMA] = 2;
+  valor[AJ_ACENTO_CUSTOM_RGB] = 0x123456;
+  valor[AJ_PLR_ACENTO] = 3;
+  valor[AJ_PLR_ACENTO_RGB] = 0x777777;
+  uxOp = AJ_PLR_ACENTO; uxOriginal = 3; uxPendente = PLR_ACENTO_CUSTOM;
+  uxEditor = 1; uxRestaurar = 0;
+  uxAplicar();
+  assert(acCustomAberto && acCustomOp == AJ_PLR_ACENTO);
+  acCustomEvento(SDLK_RIGHT);
+  acCustomSalvar();
+  assert(valor[AJ_PLR_ACENTO] == PLR_ACENTO_CUSTOM && valor[AJ_PLR_ACENTO_RGB] == 0x787777);
+  assert(valor[AJ_TEMA] == 2 && valor[AJ_ACENTO_CUSTOM_RGB] == 0x123456);
+  ajustes_acento_player_contexto(1);
+  ajustes_acento(&cor[0], &cor[1], &cor[2]);
+  corDeHex(ajustes_tinta_sobre_acento(), &tinta[0], &tinta[1], &tinta[2]);
+  assert(corviva_contraste(cor, tinta) >= 4.5f);
+  ajustes_acento_player_contexto(0);
+  assert(perfilGravarVetor(1, valor));
+  valor[AJ_PLR_ACENTO_RGB] = 0x010203;
+  assert(perfilGravarVetor(2, valor));
+  memcpy(perfil, valorPadrao, sizeof perfil);
+  assert(perfilLerVetor(1, perfil, tem));
+  assert(tem[AJ_PLR_ACENTO] && tem[AJ_PLR_ACENTO_RGB] && perfil[AJ_PLR_ACENTO_RGB] == 0x787777);
+  assert(perfilLerVetor(2, perfil, tem) && perfil[AJ_PLR_ACENTO_RGB] == 0x010203);
+  memcpy(valor, valorPadrao, sizeof antes);
+  ajustes_dir(dir);
+  assert(valor[AJ_PLR_ACENTO] == PLR_ACENTO_CUSTOM && valor[AJ_PLR_ACENTO_RGB] == 0x787777);
+  uxOp = AJ_PLR_ACENTO; uxEditor = 1;
+  acCustomAbrir();
+  acCustomEvento(SDLK_RIGHT);
+  snprintf(dirAnterior, sizeof dirAnterior, "%s", dirAjustes);
+  dirAjustes[0] = 0;
+  acCustomSalvar();
+  assert(valor[AJ_PLR_ACENTO] == PLR_ACENTO_CUSTOM && valor[AJ_PLR_ACENTO_RGB] == 0x787777);
+  snprintf(dirAjustes, sizeof dirAjustes, "%s", dirAnterior);
+  uxCancelar();
+  snprintf(caminho, sizeof caminho, "%s/ajustes-p1.txt", dir); remove(caminho);
+  snprintf(caminho, sizeof caminho, "%s/ajustes-p2.txt", dir); remove(caminho);
+  snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dir); remove(caminho);
+  memcpy(valor, antes, sizeof antes);
+  SEGURO = seguro;
+  acentoPlayer = contexto;
+}
+
 /* #221 sobreviveu a reorganizacao da tela: default, escopo local, prazo
  * efetivo, entrada unica em Fontes e addons (era Reproducao ate 2.0.1) e
  * descoberta pela busca. */
@@ -1083,6 +1167,7 @@ int main(int argc, char **argv) {
   conexoesBufferDisco(dir);
   estilosPaginaPersistem(dir);
   acentoCustom(dir);
+  testarAcentoPlayer(dir);
   buscaECaminhos();
   bloqueadosESegredos();
 
@@ -1106,7 +1191,7 @@ int main(int argc, char **argv) {
         if (!strcmp(rot, "Sense")) cntFarol++;   // 2.1 (092/093): Farol e Sense numa página só
       }
     }
-    assert(cntPainel == 11 && cntCaps == 15 && cntAb == 12); // +envio, chave do TheIntroDB e ID do AniSkip; +AJ_DORMIU em integracao/2.1
+    assert(cntPainel == 12 && cntCaps == 15 && cntAb == 12);
     assert(cntFnt == 9 && cntExib == 11 && cntFarol == 10);
     assert(!strcmp(uxBloco(AJ_CW_FONTE), "Continuar assistindo") && uxSecaoDe(AJ_CW_FONTE) == AJS_HOME);
     assert(!strcmp(uxBloco(AJ_CW_PROXIMO), "Continuar assistindo") && uxSecaoDe(AJ_CW_PROXIMO) == AJS_HOME);

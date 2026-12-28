@@ -2,6 +2,7 @@
 #ifndef NV_PLRACAO_H
 #define NV_PLRACAO_H
 #include "anim.h"
+#include "ajustes.h"
 #include "gfx.h"
 #include "nv_tokens.h"
 #include "plrui.h"
@@ -180,8 +181,9 @@ static inline GfxRect plrAcaoDesenhar(PlrAcaoTV b, float x, float y, float a) {
   int play = !strcmp(b.icone, "pl_play-f");
   TxtEstilo estR = b.marcada ? TXT_G20B : TXT_G20M;
   unsigned tintaR = b.marcada ? NV_C_TEXT_PRIMARY : NV_C_GLASS_FG;
-  float tr = plrTokMistura(tintaR, NV_C_GLASS_BG, f, 0), tg = plrTokMistura(tintaR, NV_C_GLASS_BG, f, 1),
-        tb = plrTokMistura(tintaR, NV_C_GLASS_BG, f, 2);
+  unsigned tintaFoco = ajustes_acento_player_ativo() ? (ajustes_tinta_sobre_acento() << 8) | 255u : NV_C_GLASS_BG;
+  float tr = plrTokMistura(tintaR, tintaFoco, f, 0), tg = plrTokMistura(tintaR, tintaFoco, f, 1),
+        tb = plrTokMistura(tintaR, tintaFoco, f, 2);
   float tam = anim_mistura(b.marcada ? 19 : 20, b.marcada || play ? 18 : 19, f);
   if (a <= 0.002f || r.w < tam) return r;
   if (f > 0.002f) {
@@ -189,8 +191,9 @@ static inline GfxRect plrAcaoDesenhar(PlrAcaoTV b, float x, float y, float a) {
              GFX_TOK_RGB(NV_C_FLOW00_SHADOW), GFX_TOK_A(NV_C_FLOW00_SHADOW) * f * a);
     // So a caixa respira: o texto fica no lugar e nao perde nitidez.
     float ew = r.w * 0.007f * b.pulso * f, eh = r.h * 0.007f * b.pulso * f;
-    gfx_cor((GfxRect){r.x - ew, r.y - eh, r.w + ew * 2, r.h + eh * 2}, 0.5f,
-            GFX_TOK_RGB(NV_C_AC_GRAFITE), f * a);
+    float cr = GFX_TOK_R(NV_C_AC_GRAFITE), cg = GFX_TOK_G(NV_C_AC_GRAFITE), cb = GFX_TOK_B(NV_C_AC_GRAFITE);
+    if (ajustes_acento_player_ativo()) ajustes_acento(&cr, &cg, &cb);
+    gfx_cor((GfxRect){r.x - ew, r.y - eh, r.w + ew * 2, r.h + eh * 2}, 0.5f, cr, cg, cb, f * a);
   }
   // Quando a fila aperta a caixa, ceda primeiro a margem interna.
   float extra = b.extra ? (b.marcada ? anim_mistura(24, 44, f) : 12) + txt_largura(TXT_G18M, b.extra) : 0;
