@@ -165,8 +165,11 @@ class NuvioActivity : SDLActivity() {
 
     private val registroDownload by lazy { RegistroDownload(this) }
     private val fontImport by lazy { FontImport(this) }
+    private val homeBackdropImport by lazy { HomeBackdropImport(this) }
     fun importarFonte(): Boolean = fontImport.abrir()
     fun proximaFonteImportada(): String? = fontImport.proximo()
+    fun escolherBackdropHome(): Boolean = homeBackdropImport.abrir()
+    fun proximoBackdropHome(): String? = homeBackdropImport.proximo()
 
     // Chamado pelo fio SDL, sem ler arquivos nem abrir a tela naquele fio.
     fun baixarRegistro(arquivo: String, sucesso: String, falha: String) {
@@ -184,12 +187,14 @@ class NuvioActivity : SDLActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         registroDownload.salvar(outState)
         fontImport.salvar(outState)
+        homeBackdropImport.salvar(outState)
         super.onSaveInstanceState(outState)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         registroDownload.restaurar(savedInstanceState)
         fontImport.restaurar(savedInstanceState)
+        homeBackdropImport.restaurar(savedInstanceState)
         // SEGUNDO onCreate NO MESMO PROCESSO = SEGUNDO main() DO C (o
         // SDLActivity.initialize() zera mSDLThread e o SDL sobe outro fio de
         // main). O nucleo C guarda estado global (mutex, fios, caches) que nao
@@ -839,7 +844,8 @@ class NuvioActivity : SDLActivity() {
         // Instalador ou tela de voz por cima NAO e sair do app: trocar o icone
         // ali fecharia a tarefa embaixo deles (ver aplicarIconePendente).
         if (!instalando && !esperandoTela && !isChangingConfigurations &&
-            !registroDownload.escolhendoArquivo && !fontImport.escolhendoArquivo) aplicarIconePendente()
+            !registroDownload.escolhendoArquivo && !fontImport.escolhendoArquivo &&
+            !homeBackdropImport.escolhendoArquivo) aplicarIconePendente()
         super.onStop()
         Log.i("nuvio", "[android] parada: ${SystemClock.elapsedRealtime() - ini} ms no fio da interface")
     }
@@ -875,6 +881,7 @@ class NuvioActivity : SDLActivity() {
     override fun onDestroy() {
         registroDownload.fechar()
         fontImport.fechar()
+        homeBackdropImport.fechar()
         vigia?.parar()
         fecharRede()
         NvExtra.pararTodos()
@@ -1446,6 +1453,7 @@ class NuvioActivity : SDLActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (registroDownload.resultado(requestCode, resultCode, data)) return
         if (fontImport.resultado(requestCode, resultCode, data)) return
+        if (homeBackdropImport.resultado(requestCode, resultCode, data)) return
         if (requestCode == PEDIDO_DITADO) esperandoTela = false
         if (requestCode == PEDIDO_DITADO) {
             val t = if (resultCode == RESULT_OK)
