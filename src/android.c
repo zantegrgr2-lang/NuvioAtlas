@@ -476,6 +476,33 @@ int android_importar_fonte(int slot) {
   return chamaBool("importarFonte", "()Z", NULL, 0, 0);
 }
 
+int android_escolher_backdrop_home(void) {
+  return chamaBool("escolherBackdropHome", "()Z", NULL, 0, 0);
+}
+
+int android_backdrop_home_evento(char *dst, size_t n) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  jobject act = (jobject)SDL_AndroidGetActivity();
+  jclass cls;
+  jmethodID m;
+  jstring js = NULL;
+  int r = 0;
+  if (n) dst[0] = 0;
+  if (!env || !act) return 0;
+  cls = (*env)->GetObjectClass(env, act);
+  m = cls ? (*env)->GetMethodID(env, cls, "proximoBackdropHome", "()Ljava/lang/String;") : NULL;
+  if (m) js = (jstring)(*env)->CallObjectMethod(env, act, m);
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); js = NULL; }
+  if (js) {
+    const char *c = (*env)->GetStringUTFChars(env, js, NULL);
+    if (c) { snprintf(dst, n, "%s", c); r = 1; (*env)->ReleaseStringUTFChars(env, js, c); }
+    (*env)->DeleteLocalRef(env, js);
+  }
+  if (cls) (*env)->DeleteLocalRef(env, cls);
+  (*env)->DeleteLocalRef(env, act);
+  return r;
+}
+
 int android_fonte_evento(char *dst, size_t n) {
   JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
   jobject act = (jobject)SDL_AndroidGetActivity();

@@ -6972,7 +6972,8 @@ static const char *palcoArteOutra(const CatItem *item, const char *centro, const
 // Stage art concepts (owner 18/10): backdrops only, then the title logo.
 static void desenhaPalcoItem(const CatItem *item, float a) {
   // Snapshots keep the resolved URL, including outgoing art after a setting change.
-  const char *art = item->backdrop;
+  const char *art = ajustes_home_backdrop();
+  if (!art || !art[0]) art = item->backdrop;
   GLuint tex = art[0] ? tex_obter_palco(art) : 0;
   if (!tex || a <= 0.004f) return;
   const float W = NV_TELA_W, H = NV_TELA_H;

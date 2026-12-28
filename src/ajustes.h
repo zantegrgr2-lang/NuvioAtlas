@@ -726,6 +726,7 @@ enum { PALCO_CORTINA, PALCO_ATUAL, PALCO_ARTE, PALCO_PRETO, PALCO_AURA, PALCO_TR
 // #659: per-row Stage background (fileiras.c). -1 = inherit the global setting.
 #define PALCO_PADRAO (-1)
 int   ajustes_palco_fundo(void);
+const char *ajustes_home_backdrop(void);
 // pt label of a PALCO_* mode (the V_PALCO_FUNDO table); i18n at draw time.
 const char *ajustes_palco_fundo_rotulo(int modo);
 int   ajustes_titulo_fil(void);        // 0 Classico, 1 Ilha, 2 Editorial, 3 Acento

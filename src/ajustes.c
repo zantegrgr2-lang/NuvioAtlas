@@ -1057,6 +1057,8 @@ typedef enum {
   AJ_ACENTO_CUSTOM_RGB,
   AJ_PLR_ACENTO,
   AJ_PLR_ACENTO_RGB,
+  AJ_HOME_BACKDROP,
+  AJ_HOME_BACKDROP_REMOVER,
   AJ_N
 } OpcaoId;
 #define AJ_OPENSEEK_ULT AJ_OPENSEEK_REJEITAR
@@ -2452,6 +2454,8 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Cor personalizada", 0, 0xffffff, 1, ""),
   ESC("Cor de destaque", V_PLR_ACENTO, PLR_ACENTO_CUSTOM + 1),
   NUM("Cor personalizada", 0, 0xffffff, 1, ""),
+  ACAO("Imagem de fundo personalizada"),
+  ACAO("Remover imagem de fundo"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2915,6 +2919,8 @@ static const char *CHAVE[] = {
   "accentCustomRgbLocal",
   "playerAccentLocal",
   "playerAccentRgbLocal",
+  "-homeBackdrop",
+  "-homeBackdropRemover",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3224,6 +3230,8 @@ static int valor[] = {
   0xc93c87, /* accentCustomRgbLocal */
   0, /* playerAccentLocal: preserve the existing player appearance */
   0xc93c87, /* playerAccentRgbLocal */
+  0, /* home backdrop chooser action */
+  0, /* home backdrop removal action */
 };
 // S-19/S-21 (fluxo08 D0oiIl): o ajuste que o pacote "Avaliar TV" do Sense
 // mudou leva a marca do Sense na linha e a frase de origem na ajuda, enquanto
@@ -3248,6 +3256,8 @@ static const int valorPadrao[] = {
   0xc93c87, /* accentCustomRgbLocal */
   0,
   0xc93c87,
+  0, /* home backdrop chooser action */
+  0, /* home backdrop removal action */
 };
 _Static_assert(sizeof valor / sizeof *valor == AJ_N,
                "valor[] fora de sincronia com o enum AJ_*");
@@ -3633,7 +3643,7 @@ int ajustes_foco_no_indice(void) { return focoIndice; }
 static int sairArmado;
 static int pedeConfirmacao(int op) {
   return op == AJ_SAIR || op == AJ_IPTV_REMOVER || op == AJ_STALKER_LIMPAR || op == AJ_XTREAM_LIMPAR || op == AJ_M3U_LIMPAR || op == AJ_JF_SAIR ||
-         op == AJ_EM_SAIR || op == AJ_PX_SAIR ||
+         op == AJ_EM_SAIR || op == AJ_PX_SAIR || op == AJ_HOME_BACKDROP_REMOVER ||
          op == AJ_KIT_HOME_REMOVER || op == AJ_SENSE_BYOK_APAGAR;
 }
 
@@ -4417,6 +4427,13 @@ static int ajOpcoesListaIdx(int op, int v) {
   return (op == AJ_VIDRO && ajVidroTvModo()) ? (v == 1 ? 1 : 0) : v;
 }
 static int ajOpcaoDisponivel(int op) {
+  if (op == AJ_HOME_BACKDROP || op == AJ_HOME_BACKDROP_REMOVER) {
+#ifndef NV_ANDROID
+    return 0;
+#else
+    return op != AJ_HOME_BACKDROP_REMOVER || ajustes_home_backdrop() != NULL;
+#endif
+  }
   if (op == AJ_MENU_ESPORTES && foraDestaPlataforma(op)) return 0;
 #ifdef NV_DESKTOP_UI
   if (ajDesktopOculta(op)) return 0;
@@ -5835,6 +5852,13 @@ int ajustes_teste_op_nota_ep(void) { return AJ_NT_EP; }
 // opcao valia so enquanto o app estivesse aberto, e voltar depois mostrava tudo
 // no padrao — o que faz a tela inteira parecer decorativa.
 static char dirAjustes[512];
+const char *ajustes_home_backdrop(void) {
+  static char caminho[768];
+  struct stat st;
+  if (!dirAjustes[0]) return NULL;
+  snprintf(caminho, sizeof caminho, "%s/home-backdrop.jpg", dirAjustes);
+  return stat(caminho, &st) == 0 && S_ISREG(st.st_mode) ? caminho : NULL;
+}
 static int memoriaEscolhida;   // so a confirmacao da opcao marca uma escolha explicita
 
 
@@ -9513,6 +9537,8 @@ static const char *rotuloNovo(int op) {
     case AJ_ABRIR_TOCANDO: return "Abrir tocando";
     case AJ_TMDB_IDIOMA: return "Idioma dos dados do título";
     case AJ_HERO_FUNDO: return "Imagem de fundo do destaque";
+    case AJ_HOME_BACKDROP: return "Backdrop personalizado da Home";
+    case AJ_HOME_BACKDROP_REMOVER: return "Remover backdrop personalizado";
     case AJ_VIDRO: return layout_tv_ativo() ? "Material da interface" : NULL;
     case AJ_GRAD_CLASSICO: return "Realce antigo no cartaz em foco";
     case AJ_LARGURA_DP: return "Largura do cartaz";
@@ -10035,8 +10061,11 @@ static const char *textoLeitura(int op) {
     return sairArmado != op ? ""
          : sync_servidor_fora() ? i18n("Servidor da conta fora do ar: OK de novo sai mesmo assim")
          : i18n("OK de novo para sair");
-  if (op == AJ_IPTV_REMOVER || op == AJ_STALKER_LIMPAR || op == AJ_XTREAM_LIMPAR || op == AJ_M3U_LIMPAR || op == AJ_KIT_HOME_REMOVER)
+  if (op == AJ_IPTV_REMOVER || op == AJ_STALKER_LIMPAR || op == AJ_XTREAM_LIMPAR || op == AJ_M3U_LIMPAR ||
+      op == AJ_KIT_HOME_REMOVER || op == AJ_HOME_BACKDROP_REMOVER)
     return sairArmado == op ? i18n("OK de novo para remover") : "";
+  if (op == AJ_HOME_BACKDROP)
+    return ajustes_home_backdrop() ? i18n("Imagem personalizada") : i18n("Escolher imagem");
   if (op == AJ_MDB_CHAVE) {
     // A chave chega pela CONTA (sync.c -> extras_definir_chave) ou pelo
     // arquivo art/mdblist.txt. Mostra so o estado, nunca os caracteres — a
@@ -11000,6 +11029,8 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_COLECAO_EXIBICAO: return "Vale para coleções sem escolha própria neste perfil. Automático mantém a exibição original. Em Exibição, escolha Padrão para seguir este ajuste novamente.";
     case AJ_MURAL_TITULOS: return "Ligado (padrão): cada ladrilho do Mural mostra o nome do título. Desligado: o nome fica só no painel da direita. Vale só nesta TV.";
     case AJ_HOME_LAYOUT: return "Moderna: destaque atrás das fileiras. Padrão: destaque num banner no topo. Dinâmica: estilo Apple TV, com destaques grandes e Top 10.";
+    case AJ_HOME_BACKDROP: return "Escolhe uma imagem deste aparelho para usar como backdrop do Palco na tela inicial. Selecione uma imagem no armazenamento local; ela fica neste aparelho. A imagem é redimensionada para até 2560 x 1440.";
+    case AJ_HOME_BACKDROP_REMOVER: return "Apaga o backdrop personalizado deste aparelho e volta a usar as imagens dos títulos.";
     case AJ_VIDRO:
       if (layout_tv_ativo())
         return "Automática adapta os painéis entre vidro fosco, vidro translúcido ou sólido para manter a fluidez da TV. Sólido usa painéis opacos em toda a interface.";
@@ -13669,6 +13700,21 @@ static void eventoTela(const SDL_Event *e) {
       else uxNotificar("Não foi possível agora. Tente novamente.");
       return;
     }
+    if (focoOp == AJ_HOME_BACKDROP) {
+#ifdef NV_ANDROID
+      if (!android_escolher_backdrop_home()) uxNotificar("Não foi possível abrir a seleção de imagens.");
+#endif
+      return;
+    }
+    if (focoOp == AJ_HOME_BACKDROP_REMOVER) {
+      const char *caminho = ajustes_home_backdrop();
+      int ok = caminho && unlink(caminho) == 0;
+      if (ok) {
+        tex_esquecer(caminho);
+        uxNotificar("Imagem de fundo removida.");
+      } else uxNotificar("Não foi possível remover a imagem.");
+      return;
+    }
     if(focoOp==AJ_IPTV_REMOVER) {
       IptvConta c;
       if(iptv_conta_remover(&c)) {
@@ -13926,6 +13972,20 @@ void ajustes_fontes_atualizar(void) {
   if (fonteStatus) uxNotificar(fonteStatus);
 }
 void ajustes_atualizar(float dt, Uint32 agora) {
+#ifdef NV_ANDROID
+  {
+    char evento[16];
+    if (android_backdrop_home_evento(evento, sizeof evento)) {
+      if (!strcmp(evento, "R")) {
+        const char *caminho = ajustes_home_backdrop();
+        if (caminho) tex_esquecer(caminho);
+        uxNotificar("Imagem de fundo personalizada aplicada.");
+      } else if (!strcmp(evento, "F")) {
+        uxNotificar("Não foi possível usar essa imagem. Tente uma imagem válida de até 32 MB.");
+      }
+    }
+  }
+#endif
 #ifndef NV_ANDROID
   // A trava infantil fecha a importacao de fonte como a troca de perfil.
   if (ajFonteUrlOp && (!nv_perfil_sessao_atual(ajFonteUrlSessao) || pfBloqueado())) {

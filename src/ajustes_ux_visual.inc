@@ -74,6 +74,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_PROF_ELENCO: return "aj_images";
     case AJ_PROF_TRAILERS: return "aj_images";
     case AJ_HERO_FUNDO: return "aj_image";
+    case AJ_HOME_BACKDROP: case AJ_HOME_BACKDROP_REMOVER: return "aj_image";
     case AJ_HERO_ARTE_DIF: return "aj_image";
     case AJ_POSTER_PROV: return "aj_image";
     case AJ_ADDON_POSTER: return "aj_image";
