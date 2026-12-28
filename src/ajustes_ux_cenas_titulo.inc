@@ -829,6 +829,15 @@ static void ajcT_paginaEstiloMini(int estilo, float alfa) {
     for (i = 0; i < 4; i++) ajc_cartaz(30 + i * 152, 222, 138, 78, 2 + i, 0.55f);
     ajc_barra(30, 342, 60, 0.5f);
     for (i = 0; i < 6; i++) ajc_ret(104 + i * 62, 346, 48, 8, 4, 1, 1, 1, i ? 0.22f : 0.7f);
+  } else if (estilo == PAGINA_ESTILO_ATLAS || estilo == PAGINA_ESTILO_NETFLIX) {
+    float y = estilo == PAGINA_ESTILO_ATLAS ? 124.0f : 96.0f;
+    ajc_barra(32, y, 168, 0.95f);
+    ajc_barra(32, y + 34, 196, 0.7f);
+    ajc_barras(32, y + 57, 224, 2, 0.72f);
+    if (estilo == PAGINA_ESTILO_ATLAS) ajc_acento_ret(32, y + 101, 100, 30, 15, 0.95f);
+    else ajc_ret(32, y + 101, 100, 30, 4, 1, 1, 1, 0.95f);
+    ajc_icone("aj_play", 47, y + 116, 12, estilo == PAGINA_ESTILO_NETFLIX ? 0.4f : 0.95f);
+    for (i = 0; i < 3; i++) ajc_vidro(142 + i * 40, y + 101, 30, 30, 15, 0.85f);
   } else {
     // VITRINE: hero com os cartoes ricos de previa na base.
     ajcT_heroMob(1);
@@ -847,9 +856,10 @@ static void ajcT_paginaEstilo(void) {
   static int deOnde = -1, paraOnde = -1;
   static float inicio;
   float agora = ajc_t();
-  // O valor e o indice da lista Vitrine/Orbita; a mini desenha PAGINA_ESTILO_*.
+  // O valor e o indice da lista; a mini desenha PAGINA_ESTILO_*.
   int v = uxEditor == 1 && uxOp == AJ_PAGINA_ESTILO ? uxPendente : valor[AJ_PAGINA_ESTILO];
-  v = v == 1 ? PAGINA_ESTILO_ORBITA : PAGINA_ESTILO_VITRINE;
+  v = v == 1 ? PAGINA_ESTILO_ORBITA : v == 2 ? PAGINA_ESTILO_ATLAS :
+      v == 3 ? PAGINA_ESTILO_NETFLIX : PAGINA_ESTILO_VITRINE;
   float dt = agora - inicio;
   if (dt < 0) dt += 3600; // relogio do kit volta a zero a cada hora
   float t = anim_clamp(dt / .18f, 0, 1);

@@ -3694,6 +3694,7 @@ static int heroSpecAtivo(void) {
 static int paginaEstilo(void) {
   if (!heroSpecAtivo()) return PAGINA_ESTILO_ORBITA;
   int v = ajustes_pagina_estilo();
+  // Atlas e Netflix usam a navegacao de Orbita e tem o proprio hero.
   return v >= PAGINA_ESTILO_TABS && v <= PAGINA_ESTILO_VITRINE ? v : PAGINA_ESTILO_ORBITA;
 }
 // Stage: o palco emoldurado na tela (iqYfG — margens de 48/96, cantos da arte
@@ -7777,6 +7778,7 @@ static void heroSpec(float a, float desloc) {
   d.progresso = prog;
   d.sinopse = sinopseDe(idx);
   d.vitrine = estiloVitrine();
+  if (heroSpecAtivo()) d.estilo = ajustes_pagina_estilo();
   d.filme = !ehSerie();
   // Com um overlay do hero aberto (nota, confirmacao, ficha) o foco mora nele:
   // a linha fica em repouso e sem etiqueta (BExHu, vcR3S, NjJ50).
@@ -7786,12 +7788,14 @@ static void heroSpec(float a, float desloc) {
       d.foco[heroSpecAcao(acaoEm(b))] = focoBotao(b, nivel == 0 && !relogio && botao == b);
     d.focoEtiqueta = nivel == 0 && !relogio ? heroSpecAcao(acaoEm(botao)) : -1; }
   d.maisOculto = detmais_cobre();
+  float coluna = d.estilo == PAGINA_ESTILO_ATLAS ? 96.0f : 120.0f;
+  float dxCarro = carro ? heroDx - (coluna - 96.0f) * carTxt : 0.0f;
   { // STAGE: o bloco do hero senta DENTRO da moldura (x 160 contra 120).
     // CB-23/24 · cartao do carrossel: a coluna segue heroDx (o voo, a tira
     // de titulos e a mola do texto carTxt, ja com os 72 da borda do cartao;
     // o desloc ja traz os 64 que ela sobe). heroDx conta a coluna antiga em
-    // 96; a do Hero e 120 (DHV_X). Uma transformacao so.
-    float dx = (estiloPalco() ? 40.0f : 0.0f) + (carro ? heroDx - (120.0f - 96.0f) * carTxt : 0.0f);
+    // 96; dxCarro compensa a margem do estilo. Uma transformacao so.
+    float dx = (estiloPalco() ? 40.0f : 0.0f) + dxCarro;
     int move = (dx != 0.0f || desloc != 0.0f) && !gfx_transformado();
     if (move) gfx_transformar(0, 0, 1, dx, desloc);
     dethero_desenhar(&d, a, &heroSpecSaida);
@@ -7799,7 +7803,7 @@ static void heroSpec(float a, float desloc) {
   for (b = 0; b < DET_HERO_N; b++) {
     heroSpecSaida.botao[b].y += desloc;
     if (estiloPalco()) heroSpecSaida.botao[b].x += 40.0f;
-    if (carro) heroSpecSaida.botao[b].x += heroDx - (120.0f - 96.0f) * carTxt;
+    heroSpecSaida.botao[b].x += dxCarro;
   }
   maisAncora = heroSpecSaida.botao[DET_HERO_MAIS];
   if (a > 0.3f)

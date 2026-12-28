@@ -229,6 +229,10 @@ static const PgPagina PG_PAGINA[] = {
     PV_AVISO, 0, "interstellar-hero", { "bell", "Atualização disponível", "Confira as novidades" } },
   /* 103 */ { AJ_VAITOCAR, "*", "Ajude a identificar incompatibilidades informando se a reprodução começou.",
     PV_FLUXO, 0, "tv|cloud", { "Nuvio", "Esta TV", "Compatibilidade", "Resultado da reprodução" } },
+  /* 104 */ { AJ_PAGINA_ESTILO, "Atlas", "O destaque ocupa o início da página. Role para baixo para ver episódios, elenco e recomendações.",
+    PV_PAGINA, 0, "severance-hero", { "atlas" } },
+  /* 105 */ { AJ_PAGINA_ESTILO, "Netflix", "O destaque ocupa o início da página. Role para baixo para ver episódios, elenco e recomendações.",
+    PV_PAGINA, 0, "severance-hero", { "netflix" } },
 };
 #define PG_N_PAGINAS (int)(sizeof PG_PAGINA / sizeof *PG_PAGINA)
 // Opcao -> pagina (numero da prancha) e o icone da linha (art/icones/aj_*.png).

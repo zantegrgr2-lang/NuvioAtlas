@@ -562,15 +562,25 @@ static void pvGrande(const PgPagina *p) {
   pvPilula((GfxRect){ 622, 25 + pvOy, 186, 48 }, p->t[2], TXT_VOD_20S, 1);
 }
 static void pvPagina(const PgPagina *p) {
-  // Abas e Palco sairam do app (dono, 17/12): a prancha mostra as quatro, o app duas.
-  static const char *const CH[2] = { "Vitrine", "Órbita" };
+  static const char *const CH[4] = { "Vitrine", "Órbita", "Atlas", "Netflix" };
   char b[240];
   int i, v = -1, trilha = !strcmp(p->t[0], "trilha"), desf;
   float ey, ew, ep;
   if (!strcmp(p->t[0], "vitrine")) v = 0; else if (!strcmp(p->t[0], "orbita")) v = 1;
+  else if (!strcmp(p->t[0], "atlas")) v = 2; else if (!strcmp(p->t[0], "netflix")) v = 3;
   pvImg(p->arte, (GfxRect){ 0, 0, PV_W, pvE->H }, 0, 1);
   pvVeu(0.38f, 0.45f, 0.45f, 0.97f);
-  if (v >= 0) for (i = 0; i < 2; i++) pvPilula((GfxRect){ 30 + 142.0f * i, 26 + pvOy, 130, 48 }, CH[i], TXT_VOD_21S, i == v);
+  if (v >= 0) for (i = 0; i < 4; i++) pvPilula((GfxRect){ 30 + 142.0f * i, 26 + pvOy, 130, 48 }, CH[i], TXT_VOD_21S, i == v);
+  if (v >= 2) {
+    float y = v == 2 ? 132.0f : 105.0f;
+    pvT(TXT_VOD_46B, "Ruptura", PC_TX, 34, y + pvOy, 500, 1);
+    pvT(TXT_VOD_22M, pvTexto("Drama|2022", b, sizeof b), PC_TX, 36, y + 58 + pvOy, 600, 1);
+    pvT(TXT_VOD_22M, i18n("Sinopse"), PC_TX, 36, y + 94 + pvOy, 600, 1);
+    pvPilula((GfxRect){ 34, y + 136 + pvOy, 160, 48 }, i18n("Assistir"), TXT_VOD_21S, 1);
+    for (i = 0; i < 3; i++)
+      pvCor3((GfxRect){ 210 + 60.0f * i, y + 136 + pvOy, 48, 48 }, 24, 52, 60, 76, 0.9f);
+    return;
+  }
   pvT(TXT_VOD_46B, "Ruptura", PC_TX, 34, 108 + pvOy, 500, 1);
   pvT(TXT_VOD_22M, pvTexto("Temporada 1|Episódio 3 de 9", b, sizeof b), PC_TX, 36, 172 + pvOy, 600, 1);
   if (trilha) {

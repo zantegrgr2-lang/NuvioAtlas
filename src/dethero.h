@@ -44,6 +44,7 @@ typedef struct {
   int focoEtiqueta;       // DET_HERO_* cuja etiqueta aparece; -1 = nenhuma
   int maisOculto;         // a ilha More nasceu do circular: ele nao se desenha
   int filme;              // CINEMA B: o primario do filme (CF-01) tem outra folga
+  int estilo;             // PAGINA_ESTILO_ATLAS/NETFLIX, ou 0 para a coluna normal
   int vitrine;            // CINEMA B (CB-01 OtT0u): a coluna da srj7l a 26 px,
                           // logo 640x106 em y 478, trilho 760x8, sinopse de 3
                           // linhas no fim. 0 = a coluna de base da srj7l.

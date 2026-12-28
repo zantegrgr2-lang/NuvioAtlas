@@ -121,8 +121,10 @@ static float dy(void) { return NV_TELA_H - NV_TELA_BASE_H; }
 #define DHV_ETIQ_H    47.0f
 #define DHV_ETIQ_PAD  18.0f
 #define DHV_PISO      (DHV_SIN_Y + DHV_SIN_LEAD * (float)DHV_SIN_LINHAS)
-static int vitrineAtiva = 0, vitrineFilme = 0;
-static float colX(void) { return vitrineAtiva ? DHV_X : DH_X; }
+static int vitrineAtiva = 0, vitrineFilme = 0, estiloAtivo = 0;
+static int atlasAtivo(void) { return estiloAtivo == PAGINA_ESTILO_ATLAS; }
+static int netflixAtivo(void) { return estiloAtivo == PAGINA_ESTILO_NETFLIX; }
+static float colX(void) { return atlasAtivo() ? 96.0f : DH_X; }
 // Cinema B sem a linha do episodio (nada em andamento): a coluna continua
 // ancorada na base. Logo, meta e acoes descem o que a linha e o trilho
 // ocupariam (757..835), em vez de deixar o vao acima da sinopse. Chega por
@@ -134,21 +136,26 @@ static float vitrineDesce = 0.0f;
 static float vitrineLinhas = 0.0f;
 static float desce(void) { return vitrineAtiva ? vitrineDesce + vitrineLinhas : 0.0f; }
 static float logoH(void);
-static float logoY(void) { return vitrineAtiva ? DHV_LOGO_BASE - logoH() + dy() + desce() : DH_LOGO_Y + dy(); }
+static float logoY(void) {
+  if (atlasAtivo()) return 410.0f + dy();
+  if (netflixAtivo()) return 330.0f + dy();
+  return vitrineAtiva ? DHV_LOGO_BASE - logoH() + dy() + desce() : DH_LOGO_Y + dy();
+}
 static float logoW(void) { return vitrineAtiva ? DHV_LOGO_W : DH_LOGO_W; }
-static float logoH(void) { return vitrineAtiva ? DHV_LOGO_H : DH_LOGO_H; }
+static float logoH(void) { return atlasAtivo() || netflixAtivo() ? 160.0f : vitrineAtiva ? DHV_LOGO_H : DH_LOGO_H; }
 
-static float metaY(void) { return (vitrineAtiva ? DHV_META_Y : DH_META_Y) + dy() + desce(); }
-static float sinY(void) { return (vitrineAtiva ? DHV_SIN_Y + vitrineLinhas : DH_SIN_Y) + dy(); }
+static float metaY(void) { return (atlasAtivo() ? 590.0f : netflixAtivo() ? 510.0f : vitrineAtiva ? DHV_META_Y : DH_META_Y) + dy() + desce(); }
+static float sinY(void) { return (atlasAtivo() ? 645.0f : netflixAtivo() ? 565.0f : vitrineAtiva ? DHV_SIN_Y + vitrineLinhas : DH_SIN_Y) + dy(); }
 static float sinW(void) { return vitrineAtiva ? DHV_SIN_W : DH_SIN_W; }
 static float sinLead(void) { return vitrineAtiva ? DHV_SIN_LEAD : DH_SIN_LEAD; }
-static float acoesY(void) { return (vitrineAtiva ? DHV_ACOES_Y : DH_ACOES_Y) + dy() + desce(); }
-static float progY(void) { return (vitrineAtiva ? DHV_PROG_Y + vitrineLinhas : DH_PROG_Y) + dy(); }
-static float trilhoY(void) { return (vitrineAtiva ? DHV_TRILHO_Y + vitrineLinhas : DH_TRILHO_Y) + dy(); }
+static float acoesY(void) { return (atlasAtivo() ? 735.0f : netflixAtivo() ? 655.0f : vitrineAtiva ? DHV_ACOES_Y : DH_ACOES_Y) + dy() + desce(); }
+static float progY(void) { return (atlasAtivo() ? 825.0f : netflixAtivo() ? 745.0f : vitrineAtiva ? DHV_PROG_Y + vitrineLinhas : DH_PROG_Y) + dy(); }
+static float trilhoY(void) { return (atlasAtivo() ? 852.0f : netflixAtivo() ? 772.0f : vitrineAtiva ? DHV_TRILHO_Y + vitrineLinhas : DH_TRILHO_Y) + dy(); }
 static float trilhoW(void) { return vitrineAtiva ? DHV_TRILHO_W : DH_TRILHO_W; }
 static float trilhoH(void) { return vitrineAtiva ? DHV_TRILHO_H : DH_TRILHO_H; }
 static float vaoAcoes(void) { return vitrineAtiva ? (float)NV_SP_ITEMS : (float)NV_SP_BUTTONS; }
 float dethero_piso(void) {
+  if (atlasAtivo() || netflixAtivo()) return trilhoY() + DH_TRILHO_H;
   if (vitrineAtiva) return DHV_PISO + dy();
   return DH_SIN_Y + dy() + DH_SIN_LEAD * (float)DH_SIN_LINHAS;
 }
@@ -287,6 +294,16 @@ static void fundoFoco(GfxRect r, float raioPx, float k, float a) {
 
 void dethero_botao(GfxRect r, int acao, const char *rotulo, int salvo, float k, float a) {
   if (a <= 0.002f || r.w <= 0.0f) return;
+  if (netflixAtivo() && acao == DET_HERO_CONTINUAR) {
+    float x = r.x + (float)NV_SP_FLOW00_INSET;
+    brilho(r, k, a);
+    gfx_cor(r, 8.0f / r.h, 1.0f, 1.0f, 1.0f, (0.88f + 0.12f * k) * a);
+    gfx_icone((GfxRect){ x, r.y + (r.h - DH_ICONE_PRIM) * 0.5f, DH_ICONE_PRIM, DH_ICONE_PRIM },
+              iconeAcao(acao, salvo), GFX_TOK_RGB(NV_C_BG_NEUTRAL), a);
+    x += DH_ICONE_PRIM + (float)NV_SP_BUTTONS;
+    textoEm(DH_TXT(LABEL), rotulo, NV_C_BG_NEUTRAL, x, r.y, r.h, r.x + r.w - x, a);
+    return;
+  }
   brilho(r, k, a);
   fundoFoco(r, r.h * 0.5f, k, a);
   if (acao == DET_HERO_CONTINUAR && vitrineAtiva) {
@@ -323,6 +340,7 @@ void dethero_medir(const DetHeroDados *d, DetHeroSaida *out) {
   int i;
   vitrineAtiva = d->vitrine != 0;
   vitrineFilme = d->filme != 0;
+  estiloAtivo = d->estilo;
   x = colX();
   memset(out, 0, sizeof *out);
   for (i = 0; i < DET_HERO_N; i++) {

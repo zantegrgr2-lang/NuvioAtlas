@@ -1785,11 +1785,10 @@ static const char *V_CONEXOES[] = { "Automático", "Ligado", "Desligado" };
 static const char *V_GUIA_FONTE[] = { "Todas as fontes", "Xtream", "M3U", "Stalker", "Addons" };
 static const char *V_AUTO_LIGA[] = { "Ligado", "Desligado", "Automático" };
 static const char *V_DET_PROG[] = { "Barras", "Trilha" };
-// So Vitrine e Orbita (dono, 17/12/2026: Abas e Palco saem; Vitrine de
-// fabrica). O valor gravado e o indice DESTA lista (chave nova
+// O valor gravado e o indice DESTA lista (chave
 // paginaEstilo2Local); ajustes_pagina_estilo devolve o PAGINA_ESTILO_* de
 // ajustes.h, e a chave antiga paginaEstiloLocal (0..3) vira Vitrine ao ler.
-static const char *V_PAGINA_ESTILO[] = { "Vitrine", "Órbita" };
+static const char *V_PAGINA_ESTILO[] = { "Vitrine", "Órbita", "Atlas", "Netflix" };
 static const Opcao OPCOES[AJ_N] = {
   ESC("Qualidade máxima",           V_QUALIDADE, 4),
   ESC("Dolby Vision",               V_LIGA, 2),
@@ -2423,7 +2422,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Remover kit de Home"),
   ESC("Downmix estéreo Android", V_LIGA, 2),
   ESC("Progresso da temporada", V_DET_PROG, 2),
-  ESC("Estilo de página", V_PAGINA_ESTILO, 2),
+  ESC("Estilo de página", V_PAGINA_ESTILO, 4),
   ESC("Queimar ASS pelo TorBox", V_LIGA, 2),             // local: legendaQueimarLocal (2.0.9)
   ESC("Hide duplicates", V_LIGA, 2),                        // local: externalAudioHideCopiesLocal (2.0.9)
   ESC("Sort like the addons", V_LIGA, 2),                   // local: externalAudioSortAddonsLocal (2.0.9)
@@ -5157,12 +5156,16 @@ int ajustes_data_completa(void)       { return lig(AJ_DET_DATA_CHEIA); }
 int ajustes_detalhe_elenco_visto(void) { return lig(AJ_DET_ELENCO_VISTO); }
 int ajustes_detalhe_topo(void) { return valor[AJ_DET_TOPO] >= 0 && valor[AJ_DET_TOPO] < 3 ? valor[AJ_DET_TOPO] : 0; }
 int ajustes_detalhe_progresso_trilha(void) { return valor[AJ_DET_PROG_TRILHA] == 1; }
-// PAGINA_ESTILO_ORBITA/TABS/PALCO/VITRINE de ajustes.h.
-int ajustes_pagina_estilo(void) { return valor[AJ_PAGINA_ESTILO] == 1 ? PAGINA_ESTILO_ORBITA : PAGINA_ESTILO_VITRINE; }
+int ajustes_pagina_estilo(void) {
+  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA,
+                                 PAGINA_ESTILO_ATLAS, PAGINA_ESTILO_NETFLIX };
+  int v = valor[AJ_PAGINA_ESTILO];
+  return estilos[v >= 0 && v < 4 ? v : 0];
+}
 // Nome (chave i18n) do estilo atual: "Vitrine" no Cinema B (menu "...").
 const char *ajustes_pagina_estilo_nome(void) {
   int v = valor[AJ_PAGINA_ESTILO];
-  return V_PAGINA_ESTILO[v == 1];
+  return V_PAGINA_ESTILO[v >= 0 && v < 4 ? v : 0];
 }
 float ajustes_detalhe_veu(void)       { int v = valor[AJ_DET_VEU]; return (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; }
 int   ajustes_trailer_auto(void)      {
@@ -10775,9 +10778,7 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_DET_META_EXT: return "Usa o addon de metadados como fonte da ficha e dos episódios quando ele responde para o título. Sem addon que responda — ou com \"usar sempre o Cinemeta\" ligado — nada muda.";
     case AJ_DET_DATA_CHEIA: return "Escreve a data de estreia por extenso em vez de só o ano.";
     case AJ_DET_VEU: return "Quanto a vinheta escura cobre a arte na tela do título. Cem por cento é o padrão; zero mostra a arte limpa — o texto pode ficar difícil de ler sobre cenas claras.";
-    // Kfdu2 (Fluxo 02, Lote 5): a descrição medida na prancha, já traduzida
-    // para os 29 idiomas na tabela de i18n.
-    case AJ_PAGINA_ESTILO: return "Como a página de um título abre. Vitrine: cada seção como uma vitrine. Órbita: hero completo, uma rolagem.";
+    case AJ_PAGINA_ESTILO: return "O estilo da página e como os episódios mostram o progresso.";
     case AJ_DET_TRAILER_AUTO:
 #if defined(NV_TPK) && NV_TRAILER_CONTINUA_DETALHE
       // O trailer do cartaz continua na pagina (detail_abrir), com o som do

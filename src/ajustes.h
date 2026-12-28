@@ -610,6 +610,8 @@ int ajustes_detalhe_progresso_trilha(void);
 #define PAGINA_ESTILO_TABS    1
 #define PAGINA_ESTILO_PALCO   2
 #define PAGINA_ESTILO_VITRINE 3
+#define PAGINA_ESTILO_ATLAS   4
+#define PAGINA_ESTILO_NETFLIX 5
 int ajustes_pagina_estilo(void);
 const char *ajustes_pagina_estilo_nome(void);   // chave i18n ("Vitrine")
 float ajustes_detalhe_veu(void);

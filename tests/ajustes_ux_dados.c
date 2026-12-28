@@ -26,6 +26,34 @@ static void escalaComponentesForaDaTela(void) {
                          ajustes_buscar("Escala dos componentes", resultados, AJ_N)) < 0);
 }
 
+static void estilosPaginaPersistem(const char *dir) {
+  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA,
+                                  PAGINA_ESTILO_ATLAS, PAGINA_ESTILO_NETFLIX };
+  static const char *nomes[] = { "Vitrine", "Órbita", "Atlas", "Netflix" };
+  int antes[AJ_N];
+  char caminho[1024];
+  FILE *f;
+  memcpy(antes, valor, sizeof antes);
+  assert(OPCOES[AJ_PAGINA_ESTILO].n == 4 && valorPadrao[AJ_PAGINA_ESTILO] == 0);
+  for (int i = 0; i < 4; i++) {
+    valor[AJ_PAGINA_ESTILO] = i;
+    assert(gravar());
+    memcpy(valor, valorPadrao, sizeof valor);
+    ajustes_dir(dir);
+    assert(valor[AJ_PAGINA_ESTILO] == i);
+    assert(ajustes_pagina_estilo() == estilos[i]);
+    assert(!strcmp(ajustes_pagina_estilo_nome(), nomes[i]));
+  }
+  snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dir);
+  f = fopen(caminho, "w"); assert(f);
+  assert(fputs("paginaEstiloLocal 1\n", f) >= 0 && !fclose(f));
+  memcpy(valor, valorPadrao, sizeof valor);
+  ajustes_dir(dir);
+  assert(ajustes_pagina_estilo() == PAGINA_ESTILO_VITRINE);
+  remove(caminho);
+  memcpy(valor, antes, sizeof antes);
+}
+
 /* #221 sobreviveu a reorganizacao da tela: default, escopo local, prazo
  * efetivo, entrada unica em Fontes e addons (era Reproducao ate 2.0.1) e
  * descoberta pela busca. */
@@ -975,6 +1003,7 @@ int main(int argc, char **argv) {
   dados_iniciar(dir);
   autoplay202(dir);
   conexoesBufferDisco(dir);
+  estilosPaginaPersistem(dir);
   buscaECaminhos();
   bloqueadosESegredos();
 

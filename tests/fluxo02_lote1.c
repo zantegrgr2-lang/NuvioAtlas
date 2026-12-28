@@ -237,6 +237,24 @@ static void escalas(void) {
     if (s == 1.0f) CONF(o.botao[DET_HERO_CONTINUAR].y == 797.0f, "100%: acoes em y 797 (srj7l)");
     gfx_escala_sair(ant);
   }
+  for (int estilo = PAGINA_ESTILO_ATLAS; estilo <= PAGINA_ESTILO_NETFLIX; estilo++) {
+    d.estilo = estilo;
+    for (i = 0; i < (int)(sizeof S / sizeof *S); i++) {
+      float s = S[i], ant;
+      gfx_escala_txt_definir(s);
+      ant = gfx_escala_txt_entrar();
+      dethero_medir(&d, &o);
+      for (b = 0; b < DET_HERO_N; b++) {
+        GfxRect r = o.botao[b];
+        CONF(r.x >= 0 && r.y >= 0 && (r.x + r.w) * s <= 1920 &&
+             (r.y + r.h) * s <= 1032, "novo estilo: alvo dentro da tela");
+        if (b) CONF(r.x >= o.botao[b - 1].x + o.botao[b - 1].w,
+                    "novo estilo: alvos nao se sobrepoem");
+      }
+      CONF(dethero_piso() * s <= 1032, "novo estilo: conteudo dentro da tela");
+      gfx_escala_sair(ant);
+    }
+  }
   gfx_escala_txt_definir(1.0f);
 }
 
