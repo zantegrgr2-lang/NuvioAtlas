@@ -73,6 +73,39 @@ static void estilosPaginaPersistem(const char *dir) {
   memcpy(valor, antes, sizeof antes);
 }
 
+static void previasNovas(void) {
+  int tema = valor[AJ_TEMA], plr = valor[AJ_PLR_ACENTO], rgb = valor[AJ_PLR_ACENTO_RGB];
+  int editor = uxEditor, op = uxOp, pendente = uxPendente;
+  float cor[3], esperado[3];
+  PvEst e = {0};
+  assert(pgPranchaDe(AJ_TEMA, 0) == 104);
+  assert(pgPranchaDe(AJ_PLR_ACENTO, 0) == 105);
+  assert(pgPranchaDe(AJ_HOME_BACKDROP, 0) == 106);
+  assert(pgPranchaDe(AJ_HOME_BACKDROP_REMOVER, 0) == 106);
+  assert(PG_PAGINA[104].tipo == PV_FOTO_ACENTO && PG_PAGINA[105].tipo == PV_FOTO_ACENTO);
+  assert(PG_PAGINA[106].tipo == PV_HOME_BACKDROP);
+  uxEditor = 0;
+  valor[AJ_TEMA] = 2;
+  valor[AJ_PLR_ACENTO] = 0;
+  ajcCorPrevia(AJ_PLR_ACENTO, &cor[0], &cor[1], &cor[2]);
+  assert(cor[0] == 1 && cor[1] == 1 && cor[2] == 1);
+  valor[AJ_PLR_ACENTO] = PLR_ACENTO_CUSTOM;
+  valor[AJ_PLR_ACENTO_RGB] = 0x123456;
+  ajcCorPrevia(AJ_PLR_ACENTO, &cor[0], &cor[1], &cor[2]);
+  corDeHex(0x123456, &esperado[0], &esperado[1], &esperado[2]);
+  assert(!memcmp(cor, esperado, sizeof cor));
+  e.tipo = PV_FOTO_ACENTO; e.op = AJ_PLR_ACENTO; e.pg = 105; e.H = PV_H21;
+  unsigned chave = pvChaveDe(&e);
+  valor[AJ_PLR_ACENTO_RGB] = 0xabcdef;
+  assert(chave != pvChaveDe(&e));
+  uxEditor = 1; uxOp = AJ_PLR_ACENTO; uxPendente = 3;
+  ajcCorPrevia(AJ_PLR_ACENTO, &cor[0], &cor[1], &cor[2]);
+  corDeHex(TEMA_ACENTO[PLR_ACENTO_TEMA[3]].fill, &esperado[0], &esperado[1], &esperado[2]);
+  assert(!memcmp(cor, esperado, sizeof cor) && valor[AJ_PLR_ACENTO] == PLR_ACENTO_CUSTOM);
+  valor[AJ_TEMA] = tema; valor[AJ_PLR_ACENTO] = plr; valor[AJ_PLR_ACENTO_RGB] = rgb;
+  uxEditor = editor; uxOp = op; uxPendente = pendente;
+}
+
 static void acentoCustom(const char *dir) {
   static const unsigned cores[] = { 0x000000, 0xffffff, 0xff0000, 0x00ff00, 0x0000ff, 0x777777, NV_C_ACCENT >> 8 };
   int antes[AJ_N], perfil[AJ_N], seguro = SEGURO, entrada = acentoEntrada;
@@ -1185,6 +1218,7 @@ int main(int argc, char **argv) {
   autoplay202(dir);
   conexoesBufferDisco(dir);
   estilosPaginaPersistem(dir);
+  previasNovas();
   acentoCustom(dir);
   testarAcentoPlayer(dir);
   buscaECaminhos();

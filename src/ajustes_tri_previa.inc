@@ -389,6 +389,27 @@ static void pvFoto2(const PgPagina *p) {
   else pvPilula((GfxRect){ 36, 312 + pvOy, 168, 48 }, p->t[2], TXT_VOD_20S, 1);
   pvValorTitulo(40 + pvOy, 804);
 }
+static void pvFotoAcento(const PgPagina *p) {
+  char b[240];
+  float r, g, bl;
+  ajcCorPrevia(pvE->op, &r, &g, &bl);
+  pvImg(p->arte, (GfxRect){ 0, 0, PV_W, pvE->H }, 0, 1);
+  pvVeu(0.10f, 0.35f, 0.45f, 0.95f);
+  pvT(TXT_VOD_42B, pvTexto(p->t[0], b, sizeof b), PC_TX, 36, 155 + pvOy, 760, 1);
+  pvT(TXT_VOD_22M, pvTexto(p->t[1], b, sizeof b), PC_TX, 38, 218 + pvOy, 760, 1);
+  gfx_cor((GfxRect){ 36, 267 + pvOy, 170, 45 }, 0.5f, r, g, bl, 1);
+  gfx_cor((GfxRect){ 38, 351 + pvOy, 680, 6 }, 0.5f, 1, 1, 1, 0.3f);
+  gfx_cor((GfxRect){ 38, 351 + pvOy, 370, 6 }, 0.5f, r, g, bl, 1);
+}
+static void pvHomeBackdrop(const PgPagina *p) {
+  char b[240];
+  pvImg(p->arte, (GfxRect){ 0, 0, PV_W, pvE->H }, 0, 1);
+  pvVeu(0.08f, 0.30f, 0.45f, 0.95f);
+  pvT(TXT_VOD_42B, pvTexto(p->t[0], b, sizeof b), PC_TX, 36, 125 + pvOy, 760, 1);
+  pvT(TXT_VOD_22M, pvTexto(p->t[1], b, sizeof b), PC_TX, 38, 203 + pvOy, 760, 1);
+  for (int i = 0; i < 4; i++)
+    pvImg(PV_POSTER[i], (GfxRect){ 36 + i * 142.0f, 255 + pvOy, 128, 120 }, 9, 1);
+}
 static void pvFita(const PgPagina *p) {
   static const char *const TP[5] = { "01:20:00", "01:21:00", "01:22:00", "01:23:00", "01:24:00" };
   char b[240];
@@ -915,6 +936,8 @@ static void pvPintar(const PvEst *e) {
     case PV_FILEIRA: pvFileira(p); break;
     case PV_FOTO: pvFoto(p); break;
     case PV_FOTO2: pvFoto2(p); break;
+    case PV_FOTO_ACENTO: pvFotoAcento(p); break;
+    case PV_HOME_BACKDROP: pvHomeBackdrop(p); break;
     case PV_FITA: pvFita(p); break;
     case PV_LEGENDA: pvLegenda(p); break;
     case PV_TRES: pvTres(p); break;
@@ -963,6 +986,12 @@ static unsigned pvChaveDe(const PvEst *e) {
            ajVid(), gfx_ctx_geracao(), (int)(ar * 255), (int)(ag * 255), (int)(ab * 255));
   { unsigned h = pvMistura(pvMistura(pvMistura(2166136261u, b), e->val), e->rot);
     int i;
+    if (e->tipo == PV_FOTO_ACENTO) {
+      float r, g, bl;
+      ajcCorPrevia(e->op, &r, &g, &bl);
+      snprintf(b, sizeof b, "%u:%u:%u", (unsigned)(r * 255), (unsigned)(g * 255), (unsigned)(bl * 255));
+      h = pvMistura(h, b);
+    }
     if (e->tipo == PV_A_ADDONS) for (i = 0; i < addons_n() && i < 4; i++) h = pvMistura(h, addons_nome(i));
     if (e->tipo == PV_A_PERFIS) for (i = 0; i < perfis_n() && i < 4; i++) { const ContaPerfil *p = perfis_item(i); if (p) h = pvMistura(h, p->nome) + (p->indice == perfis_ativo()); }
     return h; }

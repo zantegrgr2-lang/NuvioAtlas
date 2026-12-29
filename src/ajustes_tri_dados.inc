@@ -7,6 +7,7 @@
 // do i18n na hora de desenhar. "|" separa pedacos unidos por um ponto medio.
 enum { PV_NADA = 0, PV_FLUXO, PV_LISTA, PV_FILEIRA, PV_FOTO, PV_FOTO2, PV_FITA, PV_LEGENDA, PV_TRES, PV_CORES,
        PV_PLACAR, PV_REMOVER, PV_LATERAL, PV_PERFIS, PV_VIDRO, PV_GRANDE, PV_PAGINA, PV_NOTAS, PV_AVISO, PV_TRAVA,
+       PV_FOTO_ACENTO, PV_HOME_BACKDROP,
        PV_N21, PV_A_PAUSA, PV_A_LEGENDA, PV_A_ADDONS, PV_A_GUIA, PV_A_FILEIRAS, PV_A_CORES, PV_A_NOTAS, PV_A_CARTAZ,
        PV_A_PERFIS, PV_A_DIAGNOSTICO, PV_A_SENSE, PV_A_TELA, PV_A_MATERIAL };
 enum { PVF_ONDA = 1, PVF_AZUL = 2, PVF_HDSD = 4, PVF_MUDO = 8, PVF_THUMB = 16, PVF_BAIXO = 32, PVF_VISTO = 64,
@@ -229,6 +230,12 @@ static const PgPagina PG_PAGINA[] = {
     PV_AVISO, 0, "interstellar-hero", { "bell", "Atualização disponível", "Confira as novidades" } },
   /* 103 */ { AJ_VAITOCAR, "*", "Ajude a identificar incompatibilidades informando se a reprodução começou.",
     PV_FLUXO, 0, "tv|cloud", { "Nuvio", "Esta TV", "Compatibilidade", "Resultado da reprodução" } },
+  /* 104 */ { AJ_TEMA, "Cor de destaque", "Cor de destaque",
+    PV_FOTO_ACENTO, 0, "blade-runner-2049-hero", { "Blade Runner 2049", "2017|Ficção científica" } },
+  /* 105 */ { AJ_PLR_ACENTO, "Cor de destaque", "Cor de destaque",
+    PV_FOTO_ACENTO, 0, "severance-hero", { "Ruptura", "T1|Episódio 3" } },
+  /* 106 */ { AJ_HOME_BACKDROP, "Imagem personalizada", "Escolher imagem",
+    PV_HOME_BACKDROP, 0, "dune-part-two-hero", { "Duna: Parte Dois", "Continuar assistindo" } },
 };
 #define PG_N_PAGINAS (int)(sizeof PG_PAGINA / sizeof *PG_PAGINA)
 // Opcao -> pagina (numero da prancha) e o icone da linha (art/icones/aj_*.png).
@@ -598,6 +605,9 @@ static const struct { short op; unsigned char pg; const char *ic; } PG_OP[] = {
   { AJ_PS_TAMANHO, 63, "aj_type" },
   { AJ_TECLADO_ANDROID, 64, "aj_panels-top-left" },
   { AJ_TEMA, 65, "aj_palette" },
+  { AJ_PLR_ACENTO, 7, "aj_palette" },
+  { AJ_HOME_BACKDROP, 52, "aj_image" },
+  { AJ_HOME_BACKDROP_REMOVER, 52, "aj_image" },
   { AJ_ARTE_TOM, 65, "aj_image" },
   { AJ_FUNDO, 65, "aj_palette" },
   { AJ_COR_LOGO, 65, "aj_palette" },

@@ -24,6 +24,43 @@ static float ajcVidro(void) {
   return k < 0 ? 0 : k > 1 ? 1 : k;
 }
 static float ajcValor(int op) { return op >= 0 && op < AJ_N ? ajMov(op, (float)valor[op]) : 0.0f; }
+static void ajcCorPrevia(int op, float *r, float *g, float *b) {
+  int v = uxEditor == 1 && uxOp == op ? uxPendente : valor[op];
+  if (op == AJ_PLR_ACENTO) {
+    if (v == 0) { *r = *g = *b = 1; return; }
+    if (v >= 2 && v < PLR_ACENTO_CUSTOM) {
+      corDeHex(TEMA_ACENTO[PLR_ACENTO_TEMA[v]].fill, r, g, b);
+      return;
+    }
+    if (v == PLR_ACENTO_CUSTOM) {
+      corDeHex(acCustomAberto && acCustomOp == op ? acCustomValor() : (unsigned)valor[AJ_PLR_ACENTO_RGB], r, g, b);
+      return;
+    }
+    v = valor[AJ_TEMA];
+  }
+  if (v == AJ_TEMA_CUSTOM) {
+    corDeHex(acCustomAberto && acCustomOp == AJ_TEMA ? acCustomValor() : (unsigned)valor[AJ_ACENTO_CUSTOM_RGB], r, g, b);
+  } else if (v >= 0 && v < AJ_N_TEMAS) corDeHex(TEMA_ACENTO[v].fill, r, g, b);
+  else ajustes_acento(r, g, b);
+}
+static void ajcCenaNovaFoto(int op) {
+  float r, g, b;
+  const int fundo = op == AJ_HOME_BACKDROP || op == AJ_HOME_BACKDROP_REMOVER;
+  ajImg(ajArte(AJA_FUNDO, fundo ? 15 : 7), ajc_r(0, 0, 640, 360), 0, C.a);
+  ajc_veu(0, 0, 640, 360, 0, 0.68f);
+  if (fundo) {
+    ajc_barra(32, 90, 165, 0.95f);
+    ajc_barras(32, 124, 220, 2, 0.72f);
+    for (int i = 0; i < 4; i++) ajc_cartaz(32 + i * 145, 236, 130, 92, i + 2, 1);
+    return;
+  }
+  ajcCorPrevia(op, &r, &g, &b);
+  ajc_barra(32, 125, 165, 0.95f);
+  ajc_barras(32, 158, 220, 2, 0.72f);
+  ajc_ret(32, 245, 180, 34, 17, r, g, b, 1);
+  ajc_ret(32, 307, 540, 5, 2, 1, 1, 1, 0.32f);
+  ajc_ret(32, 307, 290, 5, 2, r, g, b, 1);
+}
 static void ajcTexto(const char *t, float px, int forte, float x, float y, float a) {
   ajTextoMini(t, ajc_px(px), forte, ajc_x(x), ajc_y(y), 243, 242, 239, a);
 }
@@ -1342,6 +1379,8 @@ static void ajcLegenda21(int op) {
 
 static void ajcCenaOpcao(int sec, int op) {
   switch (op) {
+    case AJ_TEMA: case AJ_PLR_ACENTO: case AJ_HOME_BACKDROP: case AJ_HOME_BACKDROP_REMOVER:
+      ajcCenaNovaFoto(op); return;
     case AJ_DET_PROG_TRILHA: case AJ_DET_BLUR_NAO_VISTOS: ajcTemporada21(); return;
     case AJ_ANDROID_ESTEREO: case AJ_EXT_AUDIO_COPIAS: case AJ_EXT_AUDIO_ORDEM: ajcAudio21(op); return;
     case AJ_LEG_SYNC_AUDIO_MOVEL: case AJ_LEG_QUEIMAR: ajcLegenda21(op); return;
@@ -1353,7 +1392,7 @@ static void ajcCenaOpcao(int sec, int op) {
   switch (op) {
     case AJ_HOME_LAYOUT: ajcCenaLayouts(); return;
     case AJ_PS_FUNDO: case AJ_PS_CONTINUAR: ajcCenaPerfis(op); return;
-    case AJ_TEMA: case AJ_COR_LOGO: ajcCenaCor(op); return;
+    case AJ_COR_LOGO: ajcCenaCor(op); return;
     case AJ_FUNDO: ajcCenaFundo(); return;
     case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: ajcCenaVidro(op); return;
     case AJ_FOCO_ACENTO: ajcCenaFocoAcento(op); return;
