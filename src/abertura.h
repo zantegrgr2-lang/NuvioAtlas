@@ -9,9 +9,7 @@
 //   1. ANTES do app: o sistema mostra deploy/app/splash.png (appinfo
 //      splashBackground). Android: windowBackground (res/drawable/abertura.xml).
 //      Tizen: o #abertura do tools/tizen-shell.html.
-//   2. NO APP: o primeiro quadro ja nasce com a MESMA imagem (1.7.2: a arte
-//      cheia, art/marcas/abertura.jpg; sem ela, a marca de 780 px no centro
-//      sobre #0E0F12) — sem salto da imagem do sistema para o app —, respira
+//   2. NO APP: a marca Nuvio Atlas escolhida aparece sobre #0E0F12, respira
 //      de leve e abre para a home com uma mola.
 //      Um quad de cor e um de textura por quadro, e so ate a saida acabar.
 //
@@ -23,8 +21,7 @@
 #include <SDL2/SDL.h>
 #include "gfx.h"
 
-// Carrega art/marcas/abertura.jpg, ou a marca (nuvio_wordmark.png). Sem os dois, a abertura
-// vira so o fundo esvanecendo. Depois de gfx_iniciar (precisa de contexto GL).
+// Carrega a marca escolhida, ou a marca horizontal. Depois de gfx_iniciar.
 void abertura_iniciar(const char *dirArte);
 // Desenha por cima do quadro; 0 quando ja acabou (e a textura foi liberada).
 // `pendentes` = artes em voo no cache (tex_estatisticas).

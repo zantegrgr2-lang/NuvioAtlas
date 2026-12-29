@@ -125,6 +125,11 @@ int main(int argc, char **argv) {
     abertura_iniciar("deploy/app/art");
     quadro(t0, 1);
     roda(t0, 16, 300, 100000);
+    if (logo == LOGO_CLASSICO) {
+      unsigned char pixel[4];
+      glReadPixels(120, 110, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      assert(pixel[0] < 30 && pixel[1] < 30 && pixel[2] < 30);
+    }
     snprintf(nome, sizeof nome, "%s-%s-parada.png", saida, logo ? "classico" : "novo");
     grava(nome, w);
     roda(t0, 316, 340, 100000);

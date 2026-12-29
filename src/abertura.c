@@ -49,11 +49,6 @@ static void abSaida(float p, float *veu, float *alfaMarca) {
 
 static GLuint marca;
 static float marcaAsp;
-// ARTE CHEIA (splash 1.7.2): a mesma imagem do splash.png da LG e do fundo da
-// janela no Android, em 1280x720 (decodifica em ~1/2 do tempo da 1920 e some em
-// menos de 1,5 s, entao a ampliacao nao chega a ser vista). Com ela, a marca e
-// o fundo liso ficam de fora: a arte ja tem os dois.
-static int arteCheia;
 static int fundoFica;
 
 void abertura_fundo_fica(int sim) { fundoFica = sim; }
@@ -67,25 +62,18 @@ void abertura_iniciar(const char *dirArte) {
   char cam[600];
   SDL_Surface *s, *c;
   estado = 0;
-  arteCheia = 0;
   estiloAb = ajustes_abertura();
   marcaW = AB_MARCA_W;
   s = NULL;
   logoapp_iniciar(dirArte);
-  if (logoapp_atual() == LOGO_NOVO) {
-    // O logo Novo: sem arte cheia, o fundo liso e a marca (PNG com alfa) nitidos
-    // em qualquer resolucao. Sem o arquivo, cai no Classico.
+  if (logoapp_atual() == LOGO_NOVO)
     s = IMG_Load(logoapp_caminho(LOGO_NOVO, LOGO_F_MARCA));
-    if (s) marcaW = AB_NOVO_W;
-  }
+  else
+    s = IMG_Load(logoapp_caminho(LOGO_CLASSICO, LOGO_F_SIMBOLO));
+  if (s) marcaW = AB_NOVO_W;
   if (!s) {
-  snprintf(cam, sizeof cam, "%s/marcas/abertura.jpg", dirArte ? dirArte : ".");
-  s = IMG_Load(cam);
-  if (s) arteCheia = 1;
-  else {
-    snprintf(cam, sizeof cam, "%s/marcas/nuvio_wordmark.png", dirArte ? dirArte : ".");
+    snprintf(cam, sizeof cam, "%s/marcas/logo-novo-horizontal.png", dirArte ? dirArte : ".");
     s = IMG_Load(cam);
-  }
   }
   if (!s) { printf("[abertura] sem a marca (%s)\n", cam); return; }
   c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ABGR8888, 0);   // RGBA em bytes
@@ -144,21 +132,10 @@ int abertura_desenhar(Uint32 agora, float dt, int pendentes) {
   }
   // Sem zoom (So esmaece, Direto, animacoes reduzidas): so o esvanecimento.
   escala = !es.zoom ? 1.0f : anim_mola2(&escalaVel, escala, alvo, dt, 9.0f);
-  if (marca && arteCheia) {
-    // A arte inteira cresce a partir do centro e sai junto com o veu. Sobre o
-    // login ela fica parada: o fundo de baixo continua as listras, e quem
-    // some e o logo.
-    float k = fundoFica ? 1.0f : escala;
-    float w = NV_TELA_W * k, h = NV_TELA_H * k;
-    gfx_tex_aspect_atual = 0.0f;
-    gfx_rect((GfxRect){ (NV_TELA_W - w) * 0.5f, (NV_TELA_H - h) * 0.5f, w, h },
-             marca, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, veu);
-    return 1;
-  }
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0.0f,
           AB_FUNDO_R, AB_FUNDO_G, AB_FUNDO_B, veu);
   if (marca && alfaMarca > 0.004f) {
-    float w = marcaW * escala, h = w / marcaAsp;
+    float w = marcaW * (fundoFica ? 1.0f : escala), h = w / marcaAsp;
     gfx_tex_aspect_atual = 0.0f;
     gfx_rect((GfxRect){ NV_TELA_W * 0.5f - w * 0.5f, AB_CENTRO_Y - h * 0.5f, w, h },
              marca, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, alfaMarca);
@@ -191,21 +168,11 @@ void abertura_previa(GfxRect r, float raio, int estilo, int logo, Uint32 agora, 
     k = es.zoom ? 1.018f + (1.09f - 1.018f) * e : 1.0f;
   } else { veu = 0.0f; am = 0.0f; }
   a = veu * alfa;
-  if (logo == LOGO_CLASSICO) {
-    // Arte cheia: o fundo e a marca ja estao na imagem.
-    const char *c = logoapp_caminho(LOGO_CLASSICO, LOGO_F_MARCA);
-    tx = a > 0.004f ? tex_obter_larg(c, r.w) : 0;
-    if (tx) {
-      float w = r.w * k, h = r.h * k;
-      gfx_tex_aspect_atual = 0.0f;
-      gfx_rect((GfxRect){ r.x + (r.w - w) * 0.5f, r.y + (r.h - h) * 0.5f, w, h },
-               tx, GFX_TEXTO, 0, 0, 0, raio, 1, 1, 1, a);
-    } else if (a > 0.004f) gfx_cor(r, raio, AB_FUNDO_R, AB_FUNDO_G, AB_FUNDO_B, a);
-    return;
-  }
   gfx_cor(r, raio, AB_FUNDO_R, AB_FUNDO_G, AB_FUNDO_B, a);
   if (am * alfa > 0.004f) {
-    const char *c = logoapp_caminho(LOGO_NOVO, LOGO_F_MARCA);
+    const char *c = logo == LOGO_CLASSICO
+                  ? logoapp_caminho(LOGO_CLASSICO, LOGO_F_SIMBOLO)
+                  : logoapp_caminho(LOGO_NOVO, LOGO_F_MARCA);
     float asp = tex_aspecto(c), w, h;
     tx = tex_obter_larg(c, r.w * (AB_NOVO_W / NV_TELA_W));
     if (!tx) return;
