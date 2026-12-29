@@ -45,6 +45,7 @@ typedef struct {
         grad0, grad1, grad2, gradTintaBranca, tempo, reg0, reg1, reg2, reg3, vaza, acento;
   GLint amb, ambOn;         // uAmb/uAmbOn: so os tres modos de arte com rampa
   GLint texB, texAspB, alfaB;   // camadas do destaque (gfx_hero_camadas)
+  GLint sombra;  // uSombra: so os quatro programas do destaque
   GLint alt;     // uAlt: altura do rect em pixels do alvo (a rampa de 1 px do SDF)
   GLint margem;  // uMargem do VS: 1 px de folga no quad dos modos de SDF
   GLint jan;     // uJan: janela do GFX_JANELA
@@ -213,6 +214,7 @@ int gfx_veu_na_arte = 0;
 // rampas/veu ficam paradas; o que sai do retangulo nao pinta. 0 = no lugar.
 // Mesmo regime do rebordo: global, e quem mexe devolve a 0.
 float gfx_desliza_atual = 0.0f;
+float gfx_hero_sombra = 1.0f;
 float gfx_opacidade_grupo = 1.0f;
 float gfx_osd_mult = 1.0f;
 float gfx_hdr_ui = 1.0f;
@@ -464,6 +466,7 @@ static const char *FS_CABECA =
   "uniform float uVarre;\n"
   "uniform vec4  uVeu;     // GFX_CARD: dois veus da base (fracao, alfa)\n"
   "uniform float uDesliza;\n"
+  "uniform float uSombra;    // destaque: forca da sombra (1 = a medida)\n"
   "#ifdef NV_TEM_HIGHP\n"
   "uniform highp vec2 uPar;\n"
   "#else\n"
@@ -848,6 +851,7 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "                 - clamp((t-0.46)/0.30,0.0,1.0)*0.40\n"
   "                 - clamp((t-0.76)/0.24,0.0,1.0)*0.16;\n"
   "  ah *= step(vUv.x, 0.45);\n"
+  "  ah = min(ah * uSombra, 1.0); av = min(av * mix(uSombra, 1.0, av), 1.0);\n"
   // uPar.x > 0.5 = SO AS RAMPAS, como veu com alpha: por cima do trailer que
   // toca atras do canvas no lugar da arte (trailer.h). Mesma regra do
   // GFX_DETALHE.
@@ -1089,6 +1093,7 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "                 - clamp((t-0.46)/0.30,0.0,1.0)*0.38\n"
   "                 - clamp((t-0.76)/0.24,0.0,1.0)*0.42;\n"
   "  ah *= step(vUv.x, 0.65);\n"
+  "  ah = min(ah * uSombra, 1.0); av = min(av * mix(uSombra, 1.0, av), 1.0);\n"
   "  if (uPar.x > 0.5) { vec3 vb = (uAmbOn > 0.5) ? texture2D(uAmb, vAmb).rgb : bg;\n"
   "    gl_FragColor = nv_dither(vb, clamp(ah + av - ah*av, 0.0, 1.0) * uCor.a); return; }\n"
   "  if (uAmbOn > 0.5) { vec3 amb = texture2D(uAmb, vAmb).rgb;\n"
@@ -1640,6 +1645,7 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "                 - clamp((t-0.46)/0.30,0.0,1.0)*0.40\n"
   "                 - clamp((t-0.76)/0.24,0.0,1.0)*0.16;\n"
   "  ah *= step(vUv.x, 0.45);\n"
+  "  ah = min(ah * uSombra, 1.0); av = min(av * mix(uSombra, 1.0, av), 1.0);\n"
   "  float rampa = clamp(ah + av - ah*av, 0.0, 1.0);\n"
   "  vec3 dst = (uAmbOn > 0.5) ? texture2D(uAmb, vAmb).rgb : bg;\n"
   "  vec3 cB = texture2D(uTexB, clamp(coverAsp(vec2(xd, vUv.y), uTexAspB), 0.0, 1.0)).rgb;\n"
@@ -1665,6 +1671,7 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "                 - clamp((t-0.46)/0.30,0.0,1.0)*0.38\n"
   "                 - clamp((t-0.76)/0.24,0.0,1.0)*0.42;\n"
   "  ah *= step(vUv.x, 0.65);\n"
+  "  ah = min(ah * uSombra, 1.0); av = min(av * mix(uSombra, 1.0, av), 1.0);\n"
   "  float rampa = clamp(ah + av - ah*av, 0.0, 1.0);\n"
   "  vec3 dst = (uAmbOn > 0.5) ? texture2D(uAmb, vAmb).rgb : bg;\n"
   "  vec3 cB = texture2D(uTexB, clamp(coverAsp(vec2(xd, vUv.y), uTexAspB), 0.0, 1.0)).rgb;\n"
@@ -2529,6 +2536,7 @@ static int progMontarDef(Programa *dst, int m, int usarBayer, const char *defs) 
   dst->varre  = glGetUniformLocation(p, "uVarre");
   dst->veu    = glGetUniformLocation(p, "uVeu");
   dst->desl   = glGetUniformLocation(p, "uDesliza");
+  dst->sombra = glGetUniformLocation(p, "uSombra");
   dst->fundo  = glGetUniformLocation(p, "uFundo");
   dst->acento = glGetUniformLocation(p, "uAcento");
   dst->grad0  = glGetUniformLocation(p, "uGrad0");
@@ -4418,6 +4426,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
     }
   }
   if (P->desl >= 0)   glUniform1f(P->desl, gfx_desliza_atual);
+  if (P->sombra >= 0) glUniform1f(P->sombra, gfx_hero_sombra);
   // So os tres modos de rampa declaram uFundo: e uma chamada por destaque ou
   // fundo de detalhe desenhado, nao por retangulo.
   if (P->fundo >= 0) {

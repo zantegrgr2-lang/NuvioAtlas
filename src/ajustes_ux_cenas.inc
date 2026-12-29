@@ -121,7 +121,15 @@ static int ajcNoBloco(int op, const char *rot) {
 
 // --- pecas maiores, reusadas por varias cenas -----------------------------------------
 // A Home esquematica: barra lateral, destaque e duas fileiras.
-typedef struct { int layout; float hero, heroCheio, paisagem, rail, railVidro, cw, focoAnda; int marca; } AjcHome;
+typedef struct { int layout; float hero, heroCheio, paisagem, rail, railVidro, cw, focoAnda; int marca, var; } AjcHome;
+// Applies a saved home layout value (engine or HOME_VARIANTE_*) to a diagram.
+static void ajcHomeLayout(AjcHome *o, int v) {
+  o->var = v >= HOME_LAYOUT_N && v < HOME_OPC_N ? v : 0;
+  o->layout = o->var == HOME_VARIANTE_GRADE ? 1 : o->var || v < 0 || v >= HOME_LAYOUT_N ? 0 : v;
+  if (o->var == HOME_VARIANTE_GRADE) o->hero = 0;
+  if (o->var == HOME_VARIANTE_CINEMA) { o->hero = 1; o->heroCheio = 1; }
+  if (o->var == HOME_VARIANTE_MINIMA) o->cw = 1;
+}
 enum { AJC_M_NADA = 0, AJC_M_HERO, AJC_M_FILEIRAS, AJC_M_TITULOS, AJC_M_RAIL, AJC_M_CW };
 static void ajcHome(const AjcHome *o) {
   // em coordenadas do quadro; a miniatura dos diagramas usa ajc_sub
@@ -171,11 +179,14 @@ static void ajcHome(const AjcHome *o) {
     if (o->marca == AJC_M_RAIL) ajc_foco(HX(12), HY(16), 46 * k, 328 * k, 16 * k, ajc_onda(2.4f) * 0.7f + 0.3f);
   }
   // fileiras (a primeira pode ser o Continuar assistindo)
-  for (i = 0; i < 2; i++) {
-    float ry = fy + i * (ph + 40);
+  { const int grade = o->var == HOME_VARIANTE_GRADE;
+    const int linhas = grade ? 3 : o->var ? 1 : 2;
+    if (o->var == HOME_VARIANTE_CINEMA) fy = 262;
+  for (i = 0; i < linhas; i++) {
+    float ry = fy + i * (grade ? ph + 14 : ph + 40);
     int ehCw = i == 0 && o->cw > 0.01f, j;
     if (ry > 360) break;
-    ajc_barra(HX(cx + 10), HY(ry), (o->marca == AJC_M_TITULOS ? 110 : 70) * k, 0.55f);
+    if (!grade || !i) ajc_barra(HX(cx + 10), HY(ry), (o->marca == AJC_M_TITULOS ? 110 : 70) * k, 0.55f);
     if (o->marca == AJC_M_TITULOS) ajc_acento_ret(HX(cx + 10), HY(ry), (40 + 70 * ajc_onda(3.0f)) * k, 7 * k, 3.5f * k, 1);
     if (ehCw) {
       for (j = 0; j < 5; j++) {
@@ -192,6 +203,7 @@ static void ajcHome(const AjcHome *o) {
       for (j = 0; j < n; j++) ajc_cartaz(HX(cx + 10 + j * (pw + gap)), HY(ry + 16), pw * k, ph * k, i * 3 + j, 1);
       if (i == 0 && foco >= 0 && o->cw <= 0.01f) ajc_foco(HX(cx + 10 + foco * (pw + gap)), HY(ry + 16), pw * k, ph * k, 6 * k, 1); }
   }
+  }
   if (o->marca == AJC_M_HERO && o->hero > 0.01f) {
     float hh = o->layout == 0 ? 200 : 168;
     ajc_foco(HX(o->layout == 0 ? 4 : cx + 10), HY(o->layout == 0 ? 4 : 18), (o->layout == 0 ? 632 : 600 - cx) * k, (hh - 8) * k,
@@ -202,23 +214,24 @@ static void ajcHome(const AjcHome *o) {
 }
 static AjcHome ajcHomePadrao(void) {
   AjcHome o;
-  o.layout = valor[AJ_HOME_LAYOUT] >= 0 && valor[AJ_HOME_LAYOUT] < 3 ? valor[AJ_HOME_LAYOUT] : 0;
   o.hero = ajcLig(AJ_HERO); o.heroCheio = 0; o.paisagem = ajcLig(AJ_LANDSCAPE);
   o.rail = 1; o.railVidro = ajcLig(AJ_RAIL_BLUR); o.cw = 0;
   o.focoAnda = (float)ajc_passo(1.2f, 4) - 1.0f + ajc_passo_t(1.2f);
   if (o.focoAnda < 0) o.focoAnda = 0;
   o.marca = AJC_M_NADA;
+  ajcHomeLayout(&o, valor[AJ_HOME_LAYOUT]);
   return o;
 }
 
 // --- cenas ---------------------------------------------------------------------------
-// Tres diagramas de layout lado a lado; o atual no acento.
+// Diagramas de layout em duas linhas de tres; o atual no acento.
 static void ajcCenaLayouts(void) {
   int i, atual = (int)(ajcValor(AJ_HOME_LAYOUT) + 0.5f);
-  for (i = 0; i < 3; i++) {
-    float x = 24 + i * 204, y = 70, w = 184, h = 103.5f;
+  for (i = 0; i < HOME_OPC_N; i++) {
+    float x = 24 + (i % 3) * 204, y = 48 + (i / 3) * 144, w = 184, h = 103.5f;
     AjcHome o = ajcHomePadrao();
-    o.layout = i; o.hero = 1; o.rail = 1;
+    o.hero = 1; o.heroCheio = 0; o.cw = 0; o.rail = 1;
+    ajcHomeLayout(&o, i);
     o.focoAnda = i == atual ? o.focoAnda : -1;
     ajc_tv(x, y, w, h, 1);
     gfx_recorte(ajc_x(x + 4), ajc_y(y + 4), ajc_px(w - 8), ajc_px(h - 8));
@@ -227,8 +240,8 @@ static void ajcCenaLayouts(void) {
     ajc_sub_fim();
     gfx_recorte(ajc_x(0), ajc_y(0), ajc_px(640), ajc_px(360));
     if (i == atual) ajc_foco(x, y, w, h, 12, 1);
-    ajc_ret(x + w * 0.5f - 30, y + h + 32, 60, 6, 3, i == atual ? 1 : 0.6f, i == atual ? 1 : 0.6f, i == atual ? 1 : 0.6f, i == atual ? 0.9f : 0.35f);
-    if (i == atual) ajc_ret(x + w * 0.5f - 30, y + h + 32, 60, 6, 3, 1, 1, 1, 0.9f);
+    ajc_ret(x + w * 0.5f - 30, y + h + 16, 60, 6, 3, i == atual ? 1 : 0.6f, i == atual ? 1 : 0.6f, i == atual ? 1 : 0.6f, i == atual ? 0.9f : 0.35f);
+    if (i == atual) ajc_ret(x + w * 0.5f - 30, y + h + 16, 60, 6, 3, 1, 1, 1, 0.9f);
   }
 }
 static void ajcCenaHome(int op) {
@@ -236,7 +249,8 @@ static void ajcCenaHome(int op) {
   switch (op) {
     case AJ_HERO: o.hero = ajcLig(op); o.marca = AJC_M_HERO; break;
     case AJ_HERO_CHEIO: o.layout = 0; o.heroCheio = ajcLig(op) * 0.45f; o.marca = AJC_M_HERO; break;
-    case AJ_HERO_CATALOGOS: case AJ_HERO_TRANSICAO: o.marca = AJC_M_HERO; break;
+    case AJ_HERO_CATALOGOS: case AJ_HERO_TRANSICAO: case AJ_HERO_INTERVALO: case AJ_HERO_SOMBRA:
+      o.hero = 1; o.marca = AJC_M_HERO; break;
     case AJ_LANDSCAPE: o.paisagem = ajcLig(op); break;
     case AJ_FIL_ORDEM: case AJ_FIL_LIMITE: case AJ_ITENS_FILEIRA: case AJ_OCULTAR_NLANC:
     case AJ_OCULTAR_FILMES_VISTOS: case AJ_BIB_HOME:
@@ -260,7 +274,21 @@ static void ajcCenaHome(int op) {
     ajc_veu(0, 100, 640, 100, 0, 0.8f * k);
     return;
   }
+  if (op == AJ_HERO_INTERVALO) {   // title changes at the chosen pace (Off keeps it still)
+    int ms = ajustes_hero_intervalo_ms();
+    float s = ms / 4000.0f, k = ms ? ajc_passo_t(s) : 0;
+    ajcHome(&o);
+    ajc_cartaz(0, 0, 640, 200, 6 + (ms ? ajc_passo(s, 3) : 0), 0.85f);
+    ajc_veu(0, 100, 640, 100, 0, 0.8f);
+    ajc_progresso(250, 182, 140, k, 1);
+    return;
+  }
   ajcHome(&o);
+  if (op == AJ_HERO_SOMBRA) {
+    ajc_cartaz(0, 0, 640, 200, 6, 0.85f);
+    ajc_veu(0, 40, 640, 160, 0, 0.7f * ajustes_hero_sombra());
+    return;
+  }
   // detalhes por cima
   if (op == AJ_HERO_CATALOGOS && o.hero > 0.01f) {
     float k = ajcLig(op), i;

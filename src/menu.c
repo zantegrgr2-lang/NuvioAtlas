@@ -184,7 +184,7 @@ static float menuEscala(void) {
 // "Inicio" sem acento era erro de portugues NA TELA. E "Busca", nao "Buscar":
 // os outros tres sao substantivos (Biblioteca, Ajustes) e o verbo destoava.
 // Rotulos e ordem conferidos na referencia.
-static const char *ROTULOS[MENU_N] = { "Início", "Explorar", "Guia TV", "Esportes", "Busca", "Biblioteca", "Agenda", "Perfil e Stats", "Ajustes", "Servidores pessoais"
+static const char *ROTULOS[MENU_N] = { "Início", "Explorar", "Guia TV", "Esportes", "Busca", "Biblioteca", "Agenda", "Perfil e Stats", "Ajustes", "Servidores pessoais", "Surpreenda-me"
 #ifdef NV_DESKTOP_UI
   , "Listas", "Conquistas", "Fontes e addons", "Assistir Juntos", "Streaming"
 #endif
@@ -205,6 +205,7 @@ static int mostra(int i) {
     case MENU_ESPORTES: return layout_modo_mobile() && ajustes_menu_esportes();
     case MENU_AGENDA:   return ajustes_menu_agenda();
     case MENU_PERFIL:   return ajustes_menu_perfil();
+    case MENU_SURPRESA: return ajustes_menu_surpresa();
     default:            return 1;
   }
 }
@@ -806,7 +807,7 @@ void menu_atualizar(float dt, Uint32 agora) {
 static void icone(int d, float cx, float cy, float s, float r, float g, float b, float a) {
   // `portal` ja e um SVG embarcado e le como entrada para uma descoberta;
   // manter o icone real evita inventar um glifo SDF e duplicar o de Busca.
-  static const char *nomes[MENU_N] = {"menu_home", "portal", "menu_guide", "menu_sports", "menu_search", "menu_library", "menu_agenda", "menu_profile", "menu_settings", "aj_server"
+  static const char *nomes[MENU_N] = {"menu_home", "portal", "menu_guide", "menu_sports", "menu_search", "menu_library", "menu_agenda", "menu_profile", "menu_settings", "aj_server", "aj_shuffle"
 #ifdef NV_DESKTOP_UI
     , "mt_agenda", "mt_perfil", "aj_server", "mt_perfil", "mt_biblioteca"
 #endif
@@ -819,7 +820,7 @@ static void icone(int d, float cx, float cy, float s, float r, float g, float b,
 // Os icones da barra CLASSICA: os de traco do mockup (tools/icones-menu.sh).
 // A Dinamica continua chamando icone(), com os menu_*.png de sempre.
 static void iconeTraco(int d, float cx, float cy, float s, float r, float g, float b, float a) {
-  static const char *nomes[MENU_N] = {"mt_inicio", "mt_explorar", "mt_guia", "menu_sports", "mt_busca", "mt_biblioteca", "mt_agenda", "mt_perfil", "mt_ajustes", "aj_server"
+  static const char *nomes[MENU_N] = {"mt_inicio", "mt_explorar", "mt_guia", "menu_sports", "mt_busca", "mt_biblioteca", "mt_agenda", "mt_perfil", "mt_ajustes", "aj_server", "aj_shuffle"
 #ifdef NV_DESKTOP_UI
     , "mt_agenda", "mt_perfil", "aj_server", "mt_perfil", "mt_biblioteca"
 #endif
@@ -1262,7 +1263,7 @@ static int tvAtivo(void) { return ajustes_home_layout() == HOME_LAYOUT_DINAMICA;
 // Ordem do original: Inicio, Busca, Explorar... (o resto segue a ordem do app).
 static const int TV_ORDEM[MENU_N] = {
   MENU_INICIO, MENU_BUSCAR, MENU_EXPLORAR, MENU_GUIA, MENU_ESPORTES, MENU_BIBLIOTECA,
-  MENU_AGENDA, MENU_SERVIDORES, MENU_PERFIL, MENU_AJUSTES
+  MENU_AGENDA, MENU_SERVIDORES, MENU_SURPRESA, MENU_PERFIL, MENU_AJUSTES
 #ifdef NV_DESKTOP_UI
   , MENU_LISTAS, MENU_CONQUISTAS, MENU_FONTES, MENU_JUNTOS, MENU_STREAMING
 #endif

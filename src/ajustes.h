@@ -480,6 +480,13 @@ int   ajustes_hero_cheio(void);         // modernHeroFullScreenBackdropEnabled
 // sempre; Padrao contem o destaque num banner; Dinamica e o estilo Apple TV.
 enum { HOME_LAYOUT_MODERNA = 0, HOME_LAYOUT_PADRAO = 1, HOME_LAYOUT_DINAMICA = 2,
        HOME_LAYOUT_N = 3 };
+// Saved values beyond the three engines: each one is a variant of an engine.
+enum { HOME_VARIANTE_GRADE = 3, HOME_VARIANTE_CINEMA = 4, HOME_VARIANTE_MINIMA = 5,
+       HOME_OPC_N = 6 };
+int   ajustes_home_variante(void);      // 0 or HOME_VARIANTE_*
+int   ajustes_hero_intervalo_ms(void);  // heroIntervalLocal: 0 = off
+float ajustes_hero_sombra(void);        // heroShadeLocal: 0.65, 1 or 1.35
+int   ajustes_menu_surpresa(void);      // surpriseMeLocal: sidebar "Surprise me"
 int   ajustes_home_layout(void);
 int   ajustes_hero_fonte(void);         // origem local da arte do hero (ARTEHERO_*)
 // 1 = destaque/detalhe com foto diferente da do card (regra em artehero.h).

@@ -175,6 +175,11 @@ static void ajcHMenuItem(int op, const char *ico) {
         }
       }
       ajc_acento_ret(x0 + 172, y0 - 4, 3, 252, 1.5f, a);
+    } else if (op == AJ_MENU_SURPRESA) {   // a random poster picked over and over
+      int t = ajc_passo(0.9f, 6);
+      ajcHBloco(x0 + 80, y0, 164, 232, t * 3 + 1, a);
+      ajc_foco(x0 + 80, y0, 164, 232, 12, a);
+      ajc_icone("aj_shuffle", x0 + 282, y0 + 116, 34, a);
     } else if (op == AJ_MENU_AGENDA) {   // grade de dias com estreias
       for (j = 0; j < 4; j++) for (i = 0; i < 7; i++) {
         int est = (i * 3 + j * 5) % 7 == 0;
@@ -754,6 +759,7 @@ static int ajcNovaHome(int sec, int op) {
     case AJ_MENU_ESPORTES: ajcHMenuItem(op, "menu_sports"); return 1;
     case AJ_MENU_AGENDA: ajcHMenuItem(op, "aj_calendar"); return 1;
     case AJ_MENU_PERFIL: ajcHMenuItem(op, "aj_user-round"); return 1;
+    case AJ_MENU_SURPRESA: ajcHMenuItem(op, "aj_shuffle"); return 1;
     case AJ_RAIL_BLUR: ajcHRailBlur(op); return 1;
     case AJ_MIC_BUSCA: ajcHMicBusca(op); return 1;
     case AJ_RELOGIO: ajcHRelogio(op); return 1;

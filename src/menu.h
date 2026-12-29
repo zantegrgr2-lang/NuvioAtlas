@@ -34,6 +34,7 @@ typedef enum {
   MENU_PERFIL,
   MENU_AJUSTES,
   MENU_SERVIDORES,
+  MENU_SURPRESA,   // opens a random title; not a screen
 #ifdef NV_DESKTOP_UI
   MENU_LISTAS, MENU_CONQUISTAS, MENU_FONTES, MENU_JUNTOS, MENU_STREAMING,
 #endif

@@ -51,6 +51,9 @@ static const char *ajVisualIcone(int op) {
     case AJ_MENU_EXPLORAR: return "aj_panel-left";
     case AJ_MENU_GUIA: return "aj_panel-left";
     case AJ_MENU_AGENDA: return "aj_panel-left";
+    case AJ_MENU_SURPRESA: return "aj_shuffle";
+    case AJ_HERO_INTERVALO: return "aj_layout-dashboard";
+    case AJ_HERO_SOMBRA: return "aj_image";
     case AJ_MENU_ESPORTES: case AJ_MENU_PERFIL: return "aj_panel-left";
     case AJ_RAIL_BLUR: return "aj_panel-left";
     case AJ_MIC_BUSCA: return "aj_mic";

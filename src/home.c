@@ -142,6 +142,23 @@ static int navigationMove(SDL_Keycode);
 #include "anos.h"
 #include "detail.h"   /* partirMeta: o `meta` do catalogo e "ANO  ·  DURACAO" */
 #include "homem6.h"
+
+// Settings > Home can change the automatic hero interval and, in the Cinema
+// layout, move the first row down so only one row sits under a taller hero.
+static Uint32 heroIntervaloMs(void) {
+  int ms = ajustes_hero_intervalo_ms();
+  return ms > 0 ? (Uint32)ms : NV_HERO_INTERVALO_MS;
+}
+static float shelfTop(void) {
+  return NV_SHELF_TOP + (ajustes_home_variante() == HOME_VARIANTE_CINEMA ? 120.0f : 0.0f);
+}
+#undef NV_HERO_INTERVALO_MS
+#define NV_HERO_INTERVALO_MS heroIntervaloMs()
+#undef NV_SHELF_TOP
+#define NV_SHELF_TOP shelfTop()
+static int ehBiblioteca(const char *chave) {
+  return !strncmp(chave, "library", 7) && (!chave[7] || chave[7] == '~');
+}
 // Do topo do cabecalho da fileira ao topo dos cartoes. O M6 (Fluxo 01, hero
 // fixo) mede 34 de titulo + 20 de respiro (Tetvd: cabecalho em 560, cartoes
 // em 614); os outros layouts seguem com o de sempre.
@@ -2008,7 +2025,7 @@ static void abrirMenuCartaz(void) {
     ctx_abrir_filmenu(s->chave, s->titulo, "", 1);
     return;
   }
-  if (!strcmp(s->chave, "library") && s->verTudo && foco.coluna == s->n) {
+  if (ehBiblioteca(s->chave) && s->verTudo && foco.coluna == s->n) {
     ctx_abrir_filmenu(s->chave, s->titulo, "", 1);
     return;
   }
@@ -2069,7 +2086,7 @@ static int foco_pode_pressao_longa(void) {
   // Pilha fechada: so o estilo da fileira, entao so quando ela aceita forma.
   if (s->tipo == FILEIRA_TOP10 && s->stackN)
     return fil_estilos(s->chave, NULL, NULL, FIL_TIPO_N) > 0;
-  if (s->verTudo && foco.coluna == s->n) return !strcmp(s->chave, "library");
+  if (s->verTudo && foco.coluna == s->n) return ehBiblioteca(s->chave);
   return foco.coluna >= 0 && foco.coluna < s->n;
 }
 
@@ -3629,7 +3646,7 @@ static void home_evento_(const SDL_Event *e) {
           vertudo_colecao(col_folder(fileiras[foco.fileira].folders[foco.coluna]));
         }
       } else if (noVerTudo) {
-        if (!strcmp(fileiras[foco.fileira].chave, "library"))
+        if (ehBiblioteca(fileiras[foco.fileira].chave))
           pedidoBiblioteca = 1;   // a Biblioteca e tela propria, nao catalogo
         else
           vertudo_abrir(fileiras[foco.fileira].base, fileiras[foco.fileira].catTipo,
@@ -3865,7 +3882,8 @@ static int assinaturaPrefs(int sofaAtivo) {
        | (m6_ativo() ? 1 << 15 : 0)
        | (sofaAtivo ? 1 << 16 : 0)
        | ((int)(ajustes_amigos_estilo_rev() & 7u) << 17)
-       | (m6_social_carregando() ? 1 << 20 : 0);
+       | (m6_social_carregando() ? 1 << 20 : 0)
+       | (ajustes_home_variante() << 21);
 }
 
 // A PRIMEIRA FILEIRA DE CATALOGO VIRA VITRINE (cartoes 16:9 grandes) so quando
@@ -3998,6 +4016,58 @@ static int socialRowCols(const Fileira *s) {
     }
   }
   return nc;
+}
+
+// Home variants rearrange the finished rows. Grid breaks each catalogue into
+// up to three lines that fit the screen; Minimal keeps only the person's own.
+static int aplicarVariante(int destino) {
+  int var = ajustes_home_variante(), r, n = 0;
+  if (var == HOME_VARIANTE_MINIMA) {
+    for (r = 0; r < destino; r++) {
+      const char *ch = fileiras[r].chave;
+      if (strcmp(ch, "continue_watching") && strcmp(ch, "upcoming_section") &&
+          strcmp(ch, "last_session") && strcmp(ch, "library")) continue;
+      if (fileiras[r].n < 1 && !fileiras[r].verTudo) continue;
+      if (n != r) fileiras[n] = fileiras[r];
+      n++;
+    }
+    return n ? n : destino > 0;
+  }
+  if (var != HOME_VARIANTE_GRADE) return destino;
+  for (r = 0; r < destino; r++) {
+    static Fileira base;
+    Fileira *f = &fileiras[r];
+    if ((f->tipo != FILEIRA_NORMAL && f->tipo != FILEIRA_POSTER) || f->stackN ||
+        !strncmp(f->chave, "collection_", 11) || farol_fileira(f->chave)) continue;
+    float gap = gapDe(f->tipo);
+    int cols = (int)((homeLarguraUtil() + gap) / (larguraDe(f->tipo) + gap));
+    if (cols < 1) cols = 1;
+    int total = 3 * cols - (f->verTudo ? 1 : 0);
+    if (total > f->n) total = f->n;
+    if (total <= cols) continue;
+    int extra = (total - 1) / cols;
+    if (destino + extra > MAX_FIL) extra = MAX_FIL - destino;
+    if (extra < 1) continue;
+    base = *f;
+    base.temDica = 0;
+    memmove(f + 1 + extra, f + 1, sizeof *f * (size_t)(destino - r - 1));
+    for (int p = 0; p <= extra; p++) {
+      Fileira *q = f + p;
+      int ini = p * cols, c;
+      *q = base;
+      q->n = total - ini < cols ? total - ini : cols;
+      for (c = 0; c < q->n; c++) q->itens[c] = fileiraItemIndice(&base, ini + c);
+      q->usaItens = 1;
+      if (p < extra) q->verTudo = 0;
+      if (p) {
+        q->titulo[0] = 0;
+        snprintf(q->chave, sizeof q->chave, "%.180s~%d", base.chave, p);
+      }
+    }
+    destino += extra;
+    r += extra;
+  }
+  return destino;
 }
 
 static void sincronizarFileiras(void) {
@@ -4185,7 +4255,7 @@ static void sincronizarFileiras(void) {
 #endif
   int temDestaque = 0;
   int destaqueIndice = -1;
-  int bib = ajustes_bib_home();
+  int bib = ajustes_bib_home() || ajustes_home_variante() == HOME_VARIANTE_MINIMA;
   nProxHome = 0;
   for (r = 0; r < nCat && destino < MAX_FIL - 1; r++) {
     const CatFileira *cf = cat_fileira(r);
@@ -4831,6 +4901,7 @@ static void sincronizarFileiras(void) {
       }
     }
   }
+  destino = aplicarVariante(destino);
   // CARTAO DE DICA DO FAROL (P2, issue 48): entra como coluna 0 da PRIMEIRA
   // fileira do Farol visivel e elegivel na Home (normalmente farol_gosto1).
   // A cota so e gasta quando ja existe fileira elegivel visivel; na virada do
@@ -5329,6 +5400,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       heroDesejado = heroPendente;
       heroDirDesejado = 0;   // seguir o cartaz nao e carrossel: esvanece
     } else if (alvo < 0 && !heroOculto && agora >= heroTrocaEm && !m6HeroParado &&
+               ajustes_hero_intervalo_ms() > 0 &&
                (!focoHero || agora - heroUltTecla >= HOME_HERO_OCIO_MS) &&
                !heroAutoDesligado &&
 #ifdef NV_SHOT_HOOKS
@@ -6943,7 +7015,7 @@ static int luzB(int lay) {
 #endif
 }
 static void heroVeuLayout(int lay, float h) {
-  vitVeu = 0.92f; vitDissolve = 1.0f; vitRaio = 0.0f;
+  vitVeu = fminf(1.0f, 0.92f * ajustes_hero_sombra()); vitDissolve = 1.0f; vitRaio = 0.0f;
   vitAncora = lay == HOME_LAYOUT_PADRAO ? 0.30f : 0.28f;
   vitVeuIni = lay == HOME_LAYOUT_DINAMICA ? 0.38f * alturaTextoHeroDin() / h : 0.0f;
 }
@@ -10847,7 +10919,9 @@ static void home_desenhar_(Uint32 agora) {
 #endif
   if (querHero) {
     gfx_opacidade_grupo = !layout_desktop_ativo() && palcoFundoModo == PALCO_ATUAL ? palcoFundoAlpha : 1.0f;
+    gfx_hero_sombra = ajustes_hero_sombra();
     desenhaHero(agora, pd);
+    gfx_hero_sombra = 1.0f;
     gfx_opacidade_grupo = 1.0f;
   }
   m6FundoDescarregar(agora);

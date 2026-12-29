@@ -383,6 +383,8 @@ int gfx_arte_veu(GfxRect r, GLuint tex, float base, float aEsq, float aDir, floa
 // Deslize da arte do destaque dentro do proprio retangulo, em fracao da largura
 // (so GFX_HERO, GFX_HERO_CHEIO e GFX_VITRINE). Quem define devolve a 0.
 extern float gfx_desliza_atual;
+// Forca da sombra sob o texto do destaque (GFX_HERO/CHEIO). Quem muda devolve a 1.
+extern float gfx_hero_sombra;
 // 1 = o GFX_CARD deve sempre preencher a moldura com cover. Usado pela forma
 // editorial 4:3, que nao pode cair no contain quando recebe arte 16:9.
 extern float gfx_card_forcar_cover_atual;

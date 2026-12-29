@@ -337,6 +337,9 @@ static const char *uxSinonimos(int op) {
     case AJ_TMDB_IDIOMA: return "idioma metadados titulo sinopse traducao tmdb";
     case AJ_HERO_GENERO: return "genero destaque hero logo titulo categoria esconder mostrar card genre";
     case AJ_HERO_SINOPSE: return "sinopse destaque hero texto descricao resumo esconder mostrar synopsis description";
+    case AJ_HERO_INTERVALO: return "destaque hero troca automatica tempo segundos rotacao carousel auto rotate interval off";
+    case AJ_HERO_SOMBRA: return "destaque hero sombra escurecer gradiente legivel shade shadow dim gradient";
+    case AJ_MENU_SURPRESA: return "surpreenda surpresa aleatorio sortear filme serie barra lateral surprise me random shuffle";
     case AJ_HERO_TAMANHO: return "tamanho destaque hero logo informacoes texto grande muito grande normal hero size logo info";
     case AJ_HERO_SINOPSE_TAM: return "sinopse tamanho destaque hero texto grande normal synopsis size";
     case AJ_HERO_NOTAS: return "nota notas imdb destaque hero avaliacao rating ratings esconder mostrar";

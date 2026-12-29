@@ -11609,6 +11609,21 @@ void app_atualizar(float dt, Uint32 agora) {
       case MENU_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); break;
       case MENU_SERVIDORES: trocarTela(TELA_BIBLIOTECA); srvsetup_abrir(-2); break;
       case MENU_AGENDA:     trocarTela(TELA_AGENDA);     break;
+      case MENU_SURPRESA: {
+        // Random pick among the movies and series already loaded.
+        int total = cat_n(), i;
+        int k = total > 0 ? (int)((SDL_GetTicks() * 2654435761u >> 8) % (unsigned)total) : 0;
+        trocarTela(TELA_HOME);
+        menu_definir_destino(MENU_INICIO);
+        for (i = 0; i < total; i++, k = (k + 1) % total) {
+          const CatItem *ci = cat_item(k);
+          if (ci && ci->imdb[0] && (!strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series"))) {
+            abrirPorIndice(k);
+            break;
+          }
+        }
+        break;
+      }
       case MENU_ESPORTES:
         if (!appLiveTvPermitida()) {
           glem_aviso_curto(appLiveTvMotivo());

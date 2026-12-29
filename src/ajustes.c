@@ -1059,6 +1059,9 @@ typedef enum {
   AJ_PLR_ACENTO_RGB,
   AJ_HOME_BACKDROP,
   AJ_HOME_BACKDROP_REMOVER,
+  AJ_HERO_INTERVALO,
+  AJ_HERO_SOMBRA,
+  AJ_MENU_SURPRESA,
   AJ_N
 } OpcaoId;
 #define AJ_OPENSEEK_ULT AJ_OPENSEEK_REJEITAR
@@ -1324,7 +1327,10 @@ static const char *V_POSTER_PROV[] = { "Desligado", "SpatialPosters", "RPDB", "P
 // era a do antigo tema de cor, que desde 03/10 se chama "Da arte"; a traducao
 // dela agora e a do layout. O valor gravado continua HOME_LAYOUT_DINAMICA.
 static const char *V_DET_TOPO[] = { "Versão pronta", "Pessoal", "As duas" };
-static const char *V_HOME_LAYOUT[] = { "Moderna", "Padrão", "Dinâmica" };
+static const char *V_HOME_LAYOUT[] = { "Moderna", "Padrão", "Dinâmica", "Grade", "Cinema", "Minimalista" };
+_Static_assert(sizeof V_HOME_LAYOUT / sizeof *V_HOME_LAYOUT == HOME_OPC_N, "layouts da home");
+static const char *V_HERO_INTERVALO[] = { "7 s", "Desligado", "5 s", "10 s", "15 s" };
+static const char *V_HERO_SOMBRA[] = { "Média", "Baixa", "Alta" };
 // "Fonte automatica" (issue #130). O INDICE e o gravado (fonteAutoLocal) e o
 // FONTEAUTO_* de fonteauto.h: 0 = a regra de pontuacao, 1 = a primeira da
 // lista do addon, e so ela — o "Auto-play first source" do Nuvio.
@@ -2019,7 +2025,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Chave do RPDB"),
   ACAO("Modelo de URL dos pôsteres"),
   ACAO("Testar pôsteres"),
-  ESC("Layout da home",             V_HOME_LAYOUT, 3), // local: ver V_HOME_LAYOUT
+  ESC("Layout da home",             V_HOME_LAYOUT, HOME_OPC_N), // local: ver V_HOME_LAYOUT
   ACAO("Chave do AllDebrid"),
   ACAO("Testar chave do AllDebrid"),
   ACAO("Chave do Real-Debrid"),
@@ -2456,6 +2462,9 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Cor personalizada", 0, 0xffffff, 1, ""),
   ACAO("Imagem de fundo personalizada"),
   ACAO("Remover imagem de fundo"),
+  ESC("Troca automática do destaque", V_HERO_INTERVALO, 5),
+  ESC("Sombra do destaque", V_HERO_SOMBRA, 3),
+  ESC("Botão Surpreenda-me", V_LIGA, 2),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2921,6 +2930,9 @@ static const char *CHAVE[] = {
   "playerAccentRgbLocal",
   "-homeBackdrop",
   "-homeBackdropRemover",
+  "heroIntervalLocal",
+  "heroShadeLocal",
+  "surpriseMeLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3232,6 +3244,9 @@ static int valor[] = {
   0xc93c87, /* playerAccentRgbLocal */
   0, /* home backdrop chooser action */
   0, /* home backdrop removal action */
+  0, /* hero rotation: 7 s */
+  0, /* hero shade: medium */
+  0, /* Surprise me: on */
 };
 // S-19/S-21 (fluxo08 D0oiIl): o ajuste que o pacote "Avaliar TV" do Sense
 // mudou leva a marca do Sense na linha e a frase de origem na ajuda, enquanto
@@ -3258,6 +3273,9 @@ static const int valorPadrao[] = {
   0xc93c87,
   0, /* home backdrop chooser action */
   0, /* home backdrop removal action */
+  0, /* hero rotation: 7 s */
+  0, /* hero shade: medium */
+  0, /* Surprise me: on */
 };
 _Static_assert(sizeof valor / sizeof *valor == AJ_N,
                "valor[] fora de sincronia com o enum AJ_*");
@@ -5181,7 +5199,25 @@ int ajustes_rail_recolhida(void) {
   return ajustes_rail_moderna() ? 0 : lig(AJ_RAIL);
 }
 int ajustes_rail_moderna_blur(void)   { return lig(AJ_RAIL_BLUR); }
-int ajustes_hero_ligado(void)         { return lig(AJ_HERO); }
+int ajustes_home_variante(void) {
+  int v = valor[AJ_HOME_LAYOUT];
+  return !layout_desktop_ativo() && v >= HOME_LAYOUT_N && v < HOME_OPC_N ? v : 0;
+}
+int ajustes_hero_intervalo_ms(void) {
+  static const int ms[] = { 7000, 0, 5000, 10000, 15000 };
+  int v = valor[AJ_HERO_INTERVALO];
+  return v >= 0 && v < 5 ? ms[v] : 7000;
+}
+float ajustes_hero_sombra(void) {
+  int v = valor[AJ_HERO_SOMBRA];
+  return v == 1 ? 0.65f : v == 2 ? 1.35f : 1.0f;
+}
+int ajustes_menu_surpresa(void) { return lig(AJ_MENU_SURPRESA); }
+int ajustes_hero_ligado(void) {
+  int variante = ajustes_home_variante();
+  if (variante == HOME_VARIANTE_GRADE) return 0;
+  return variante == HOME_VARIANTE_CINEMA || lig(AJ_HERO);
+}
 int ajustes_hero_genero(void) { return lig(AJ_HERO_GENERO); }
 int ajustes_hero_sinopse(void) { return lig(AJ_HERO_SINOPSE); }
 int ajustes_hero_notas(void)   { return lig(AJ_HERO_NOTAS); }
@@ -5189,7 +5225,9 @@ int ajustes_hero_ano(void)     { return lig(AJ_HERO_ANO); }
 int ajustes_hero_duracao(void) { return lig(AJ_HERO_DURACAO); }
 int ajustes_hero_pasta_detalhes(void) { return lig(AJ_HERO_PASTA_DETALHES); }
 int ajustes_login_codigo(void) { return lig(AJ_LOGIN_CODIGO); }
-int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
+int ajustes_hero_cheio(void) {
+  return ajustes_home_variante() == HOME_VARIANTE_CINEMA || lig(AJ_HERO_CHEIO);
+}
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
 float ajustes_hero_escala_logo(void) { static const float e[3] = { 1.0f, 1.25f, 1.5f }; return e[ajustes_hero_tamanho()]; }
 float ajustes_hero_escala_info(void) { static const float e[3] = { 1.0f, 1.15f, 1.3f }; return e[ajustes_hero_tamanho()]; }
@@ -5197,6 +5235,8 @@ int ajustes_hero_tamanho(void) { int v = valor[AJ_HERO_TAMANHO]; return v >= 0 &
 int ajustes_home_layout(void) {
   if (layout_desktop_ativo()) return HOME_LAYOUT_DINAMICA;
   int v = valor[AJ_HOME_LAYOUT];
+  // Grade uses the banner-less Padrão geometry; Cinema and Minimal build on Moderna.
+  if (v == HOME_VARIANTE_GRADE) return HOME_LAYOUT_PADRAO;
   return v >= 0 && v < HOME_LAYOUT_N ? v : HOME_LAYOUT_MODERNA;
 }
 int ajustes_hero_arte_diferente(void) { return lig(AJ_HERO_ARTE_DIF); }
@@ -8317,6 +8357,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_ADDONS_PRINCIPAL: /* escolha desta TV; a conta tem uses_primary_addons */
     case AJ_HERO_TRANSICAO: /* o web nao tem esta escolha */
     case AJ_HERO_LISTA:     /* #797: idem — e RAM de textura desta TV */
+    case AJ_HERO_INTERVALO: case AJ_HERO_SOMBRA: case AJ_MENU_SURPRESA:
     case AJ_ADDON_POSTER: case AJ_ADDON_FUNDO: case AJ_ADDON_LOGO:
     case AJ_DET_TRAILER_SOM: /* o web nao tem */
     case AJ_COL_ARTE_CONTA: /* arte do addon: o web nao tem estas escolhas */
@@ -11030,7 +11071,9 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_POSTER_TESTAR: return "Baixa o cartaz de um filme conhecido com a configuração atual e mostra se deu certo. O primeiro cartaz de cada título é montado no servidor e pode levar alguns segundos.";
     case AJ_COLECAO_EXIBICAO: return "Vale para coleções sem escolha própria neste perfil. Automático mantém a exibição original. Em Exibição, escolha Padrão para seguir este ajuste novamente.";
     case AJ_MURAL_TITULOS: return "Ligado (padrão): cada ladrilho do Mural mostra o nome do título. Desligado: o nome fica só no painel da direita. Vale só nesta TV.";
-    case AJ_HOME_LAYOUT: return "Moderna: destaque atrás das fileiras. Padrão: destaque num banner no topo. Dinâmica: estilo Apple TV, com destaques grandes e Top 10.";
+    case AJ_HOME_LAYOUT: return "Moderna: destaque atrás das fileiras. Padrão: destaque num banner no topo. Dinâmica: estilo Apple TV, com destaques grandes e Top 10. Grade: cartazes em várias linhas, sem destaque. Cinema: arte em tela cheia e uma fileira embaixo. Minimalista: só Continuar assistindo e a Biblioteca.";
+    case AJ_HERO_INTERVALO: return "De quanto em quanto tempo o destaque troca de título sozinho. Desligado, só troca quando você quiser.";
+    case AJ_HERO_SOMBRA: return "Quanto a arte do destaque escurece sob o texto: baixa mostra mais a imagem, alta deixa o texto mais legível.";
     case AJ_HOME_BACKDROP: return "Escolhe uma imagem deste aparelho para usar como backdrop do Palco na tela inicial. Selecione uma imagem no armazenamento local; ela fica neste aparelho. A imagem é redimensionada para até 2560 x 1440.";
     case AJ_HOME_BACKDROP_REMOVER: return "Apaga o backdrop personalizado deste aparelho e volta a usar as imagens dos títulos.";
     case AJ_VIDRO:
@@ -11188,6 +11231,7 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_VAITOCAR: return "Ligado, o app conta para o servidor do Nuvio se o vídeo tocou ou falhou neste aparelho: modelo, sistema, formato do arquivo, codecs, HDR e resultado. Nunca o título, o endereço ou a fonte. Serve para um dia avisar o que toca em cada TV. Desligado, nada é enviado.";
     case AJ_ENVIO_AUTO: return "Ligado, o app manda o registro sozinho: o da sessão anterior ao abrir e o desta a cada minuto. Sem senhas nem chaves; serve para achar o que trava a Samsung. Desligue quando quiser.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
+    case AJ_MENU_SURPRESA: return "Mostra \"Surpreenda-me\" na barra lateral: abre um filme ou uma série sorteada entre os que a Home já carregou.";
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL: case AJ_MENU_ESPORTES:
       return "Desligado, o item some da barra lateral. Nada é apagado: ligue de novo para ele voltar.";
     case AJ_VELOCIDADE: return "Mede a velocidade dos seus addons e das fontes nesta TV e diz até quantos GB por filme e por episódio tocam sem travar. Não muda nenhum ajuste.";
@@ -15040,7 +15084,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER: case AJ_FIL_LIMITE:
     case AJ_ESPACO_FILEIRAS: case AJ_ESPACO_TITULOS:
     case AJ_HERO_TRAILER_SOM: case AJ_HERO_TRAILER_ESPERA: case AJ_HERO_TRANSICAO: case AJ_LOGO_TRAILER:
-    case AJ_HERO_LISTA:
+    case AJ_HERO_LISTA: case AJ_HERO_INTERVALO: case AJ_HERO_SOMBRA: case AJ_MENU_SURPRESA:
     case AJ_ADDON_FUNDO: case AJ_ADDON_LOGO:
     case AJ_FIL_ORDEM: case AJ_RAIL: case AJ_RAIL_MODERNA: case AJ_MENU_TOPO: case AJ_ABAS_ESTILO:
     case AJ_RAIL_BLUR: case AJ_MIC_BUSCA: case AJ_PECA: case AJ_PECA_PAREAR: case AJ_HERO: case AJ_HERO_CATALOGOS: case AJ_HERO_GENERO:

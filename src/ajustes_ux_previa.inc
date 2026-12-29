@@ -265,6 +265,7 @@ static float ajPreviaLayout(float x, float y, float w) {
   static const char *const N2[3] = { "Moderna", "Padrão", "Dinâmica" };   // v2: o nome inteiro esta no titulo
   int i, sel = valor[AJ_HOME_LAYOUT];
   if (ajEditandoLinha(AJ_HOME_LAYOUT)) sel = uxPendente;
+  if (sel >= HOME_LAYOUT_N) sel = sel == HOME_VARIANTE_GRADE ? 1 : 0;
   m.lay = sel;
   ajMiniHome(m, x, y, w);
   for (i = 0; i < 3; i++) { o[i] = m; o[i].lay = i; }
