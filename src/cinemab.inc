@@ -2176,7 +2176,9 @@ static int cbElTecla(SDL_Keycode k, int ok) {
   if (k == SDLK_LEFT && cbElFoco > 0) { cbElIr(cbElFoco - 1); return 1; }
   if (k == SDLK_RIGHT && cbElFoco + 1 < n) { cbElIr(cbElFoco + 1); return 1; }
   if (ok == 2 && ci && cbElFoco < n) {
-    detail_mostrar_pessoa(ci->elenco[cbElFoco].tmdb, ci->elenco[cbElFoco].nome, ci->elenco[cbElFoco].foto);
+    if (ci->elenco[cbElFoco].tmdb > 0)
+      detail_mostrar_pessoa(ci->elenco[cbElFoco].tmdb, ci->elenco[cbElFoco].nome, ci->elenco[cbElFoco].foto);
+    else pessoaBuscar(ci, cbElFoco);
     return 1;
   }
   return ok ? 1 : 0;

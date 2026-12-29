@@ -4906,7 +4906,7 @@ static void detail_evento_(const SDL_Event *e) {
   // Enquanto ela estiver aberta, cima/baixo andam nela em vez de trocar de
   // fileira — e o mesmo que o web faz, onde a lista tem foco proprio.
   // No painel de notas por episodio, esquerda/direita trocam de TEMPORADA.
-  if (e->type == SDL_KEYDOWN && foco.fileira == SEC_ELENCO && !pessoaAberta &&
+  if (!heroSpecAtivo() && e->type == SDL_KEYDOWN && foco.fileira == SEC_ELENCO && !pessoaAberta &&
       abaIdDe(abaInfo) == ABA_AVALIACOES && ehSerie() &&
       extras_n_temporadas() > 0) {
     int nt = extras_n_temporadas();
@@ -4917,7 +4917,7 @@ static void detail_evento_(const SDL_Event *e) {
 
   // "Colecao" na serie: o MESMO mini card do filme, e o OK abre a lista.
   // "Mais como este" continua a fileira horizontal de cartazes.
-  if (e->type == SDL_KEYDOWN && foco.fileira == SEC_ELENCO && !pessoaAberta &&
+  if (!heroSpecAtivo() && e->type == SDL_KEYDOWN && foco.fileira == SEC_ELENCO && !pessoaAberta &&
       (abaIdDe(abaInfo) == ABA_RELACIONADOS || abaIdDe(abaInfo) == ABA_COLECAO)) {
     int col = (abaIdDe(abaInfo) == ABA_COLECAO);
     int n = col ? 1 : extras_n_relacionados();
@@ -5198,7 +5198,7 @@ static void detail_evento_(const SDL_Event *e) {
       // continuava a mesma, o que fazia a aba parecer quebrada.
       temporada = posTemp(foco.coluna);
       irParaTemporada(temporada, 1);
-    } else if (foco.fileira == SEC_ELENCO && abaIdDe(abaInfo) == ABA_ELENCO) {
+    } else if (foco.fileira == SEC_ELENCO && (heroSpecAtivo() || abaIdDe(abaInfo) == ABA_ELENCO)) {
       // OK num rosto abre a FILMOGRAFIA da pessoa. E o `openCastDetail` do web
       // (metaDetailsScreen.js:6165); aqui o OK no elenco nao fazia nada.
       const CatItem *ci = cat_item(idx);
