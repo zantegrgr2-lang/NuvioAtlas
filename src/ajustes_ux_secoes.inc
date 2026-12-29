@@ -200,6 +200,7 @@ static int ajCenaSecao(int op) {
       return AJC_HOME_BARRA;
     case AJ_PS_FUNDO: case AJ_PS_CONTINUAR: return AJC_HOME_PERFIL;
     case AJ_DET_VEU: case AJ_DET_DATA_CHEIA: case AJ_EP_TAMANHO: return AJC_TIT_APARECE;
+    case AJ_PAGINA_ESTILO: case AJ_PAGINA_FUNDO: case AJ_PAGINA_FUNDO_COR:
     case AJ_DET_PROG_TRILHA: case AJ_DET_BLUR_NAO_VISTOS: return AJC_APA_TITULO;
     case AJ_NT_IMDB: case AJ_NT_TOMATES: case AJ_NT_AUDIENCIA: case AJ_NT_META: case AJ_NT_METAUSER:
     case AJ_NT_TRAKT: case AJ_NT_TMDB: case AJ_NT_LETTER: case AJ_NT_MAL: case AJ_NT_EBERT: case AJ_NT_SCORE:
@@ -776,15 +777,99 @@ static void ajcTrlSom(int A) {
 }
 
 // --- APARENCIA ------------------------------------------------------------------------
-// Cores e vidro: a ilha de verdade sobre a arte (opacidade, fosco, contorno)
-// e a escala das cinco opacidades.
+// Cores e vidro: a ilha de verdade sobre a arte e os controles graduais do
+// vidro (intensidade, transparência, desfoque e cor).
+static int ajcVidroControle(int op) {
+  return op == AJ_ATLAS_VIDRO_INTENSIDADE || op == AJ_ATLAS_VIDRO_OPACIDADE ||
+         op == AJ_ATLAS_VIDRO_DESFOQUE || op == AJ_ATLAS_VIDRO_COR;
+}
+static float ajcVidroControleValor(int op) {
+  int alvo = uxEditor == 1 && uxOp == op ? uxPendente : uxValorAtual(op);
+  return anim_clamp(ajMov(op, (float)alvo), 0.0f, op == AJ_ATLAS_VIDRO_COR ? 9.0f : 100.0f);
+}
+static void ajcVidroControles(int op, float valor) {
+  if (op == AJ_ATLAS_VIDRO_COR) {
+    static const char *const cor[] = {
+      "Padrão", "Azul", "Roxo", "Cor de destaque", "Verde",
+      "Vermelho", "Amarelo", "Dourado", "Rosa", "Branco"
+    };
+    int atual = (int)lroundf(valor);
+    for (int i = 0; i < 10; i++) {
+      float x = 360.0f + (i % 5) * 46.0f;
+      float y = 245.0f + (i / 5) * 24.0f;
+      GfxRect r = CR(x, y, 36, 17);
+      float red, green, blue;
+      ajustes_atlas_vidro_cor_rgb(i, &red, &green, &blue);
+      gfx_cor(r, 7.0f * ajc.s / r.h, red, green, blue, 0.92f);
+      if (i == atual)
+        gfx_anel_fora(r, 7.0f * ajc.s / r.h, 2.0f * ajc.s, 1.0f * ajc.s,
+                      ajc.ar, ajc.ag, ajc.ab, 0.95f);
+    }
+    ajcTxt(i18n(cor[atual < 0 || atual >= 10 ? 0 : atual]), 11, 1,
+           360, 296, 230, 0.9f);
+  } else {
+    GfxRect trilho = CR(368, 259, 220, 10);
+    float pct = anim_clamp(valor, 0.0f, 100.0f);
+    float marca = trilho.x + trilho.w * pct / 100.0f;
+    char texto[8];
+    gfx_cor(trilho, 5.0f * ajc.s / trilho.h, 0.10f, 0.12f, 0.16f, 0.95f);
+    if (pct > 0.0f)
+      gfx_cor((GfxRect){trilho.x, trilho.y, trilho.w * pct / 100.0f, trilho.h},
+              5.0f * ajc.s / trilho.h, ajc.ar, ajc.ag, ajc.ab, 0.92f);
+    for (int i = 0; i <= 4; i++)
+      gfx_cor((GfxRect){trilho.x + trilho.w * i / 4.0f, trilho.y - 2 * ajc.s, ajc.s, 14 * ajc.s},
+              0, 1, 1, 1, 0.50f);
+    gfx_cor((GfxRect){marca - 5 * ajc.s, trilho.y - 4 * ajc.s, 10 * ajc.s, 18 * ajc.s}, 5.0f / 18.0f,
+            0.94f, 0.96f, 1.0f, 1.0f);
+    snprintf(texto, sizeof texto, "%d%%", (int)lroundf(pct));
+    ajcTxt(texto, 13, 1, 360, 289, 230, 0.95f);
+  }
+  ajcTxt(rotuloOpcao(op), 11, 1, 360, 228, 230, 0.9f);
+}
+
 static void ajcApaVidro(int A) {
   int vid = ajVid(), i, op5 = valor[AJ_VIDRO_OPAC];
+  int controle = ajcVidroControle(ajc.op);
+  float nivel = controle ? ajcVidroControleValor(ajc.op) : 1.0f;
+  float opacidade = ajustes_vidro_opacidade();
+  float luz = 0.22f;
+  float tintaR = 0.80f, tintaG = 0.84f, tintaB = 0.92f;
+  const char *fundo = ajArte(AJA_FUNDO, A);
   GfxRect il = CR(36, 36, 290, 288);
-  CIMG(ajArte(AJA_FUNDO, A), 0, 0, 640, 360, 22, 1);
-  if (vid && ajustes_vidro_fosco()) { gfx_recorte(il.x, il.y, il.w, il.h); ajcBorrada(ajArte(AJA_FUNDO, A), CR(0, 0, 640, 360), 0, 1); gfx_sem_recorte(); }
-  if (vid) gfx_cor(il, 26 * ajc.s / il.h, 0.055f, 0.059f, 0.071f, ajustes_vidro_opacidade());
+  CIMG(fundo, 0, 0, 640, 360, 22, 1);
+  if (controle && ajc.op == AJ_ATLAS_VIDRO_COR && nivel >= 0.5f)
+    ajustes_atlas_vidro_cor_rgb((int)lroundf(nivel), &tintaR, &tintaG, &tintaB);
+  if (controle && ajc.op == AJ_ATLAS_VIDRO_OPACIDADE)
+    opacidade *= 1.4f - 0.8f * nivel / 100.0f;
+  if (controle && ajc.op == AJ_ATLAS_VIDRO_INTENSIDADE)
+    luz *= nivel / 50.0f;
+  if (vid && (controle && ajc.op == AJ_ATLAS_VIDRO_DESFOQUE
+                  ? nivel > 0.0f : ajustes_vidro_fosco())) {
+    float resolucao = controle && ajc.op == AJ_ATLAS_VIDRO_DESFOQUE
+        ? 48.0f - 0.36f * nivel : 24.0f;
+    gfx_recorte(il.x, il.y, il.w, il.h);
+    if (resolucao == 24.0f) ajcBorrada(fundo, CR(0, 0, 640, 360), 0, 1);
+    else {
+      GLuint tex = tex_obter_larg(fundo, resolucao);
+      if (tex) {
+        gfx_tex_aspect_atual = tex_aspecto(fundo);
+        gfx_rect(CR(0, 0, 640, 360), tex, GFX_ARTE, 0, 0, 0, 0, 1, 1, 1, 1);
+        gfx_tex_aspect_atual = 0;
+      } else ajcBorrada(fundo, CR(0, 0, 640, 360), 0, 1);
+    }
+    gfx_sem_recorte();
+  }
+  if (vid) gfx_cor(il, 26 * ajc.s / il.h, 0.055f, 0.059f, 0.071f, opacidade);
   else gfx_cor(il, 26 * ajc.s / il.h, 0.082f, 0.086f, 0.102f, 0.98f);
+  if (vid && controle && ajc.op == AJ_ATLAS_VIDRO_COR)
+    gfx_cor(il, 26 * ajc.s / il.h, tintaR, tintaG, tintaB, 0.22f);
+  if (vid && controle && ajc.op == AJ_ATLAS_VIDRO_DESFOQUE)
+    gfx_cor(il, 26 * ajc.s / il.h, 0.84f, 0.88f, 0.96f,
+            0.25f * nivel / 100.0f);
+  if (vid && controle && ajc.op == AJ_ATLAS_VIDRO_INTENSIDADE)
+    gfx_luz_canto(il, 26 * ajc.s / il.h, il.w * 0.22f, -il.h * 0.30f,
+                  il.h * 0.7f, 1, 1, 1,
+                  0.30f * nivel / 50.0f);
   if (vid && ajustes_vidro_contorno()) gfx_anel(il, 26 * ajc.s / il.h, 1.5f * ajc.s, 1, 1, 1, 0.22f);
   for (i = 0; i < 5; i++) {
     float by = 60 + i * 50;
@@ -802,8 +887,14 @@ static void ajcApaVidro(int A) {
     gfx_cor(r, 10 * ajc.s / r.h, 0.055f, 0.059f, 0.071f, F[i]);
     if (i == op5) gfx_anel_fora(r, 10 * ajc.s / r.h, 2 * ajc.s, 2 * ajc.s, 0.953f, 0.949f, 0.937f, 0.9f);
   }
-  ajcTxt(textoValor(AJ_VIDRO_OPAC), 11, 1, 368, 296, 220, 0.75f);
-  ajcFoco(AJ_VIDRO_OPAC, 352, 230, 252, 94, 22);
+  if (!controle) {
+    ajcTxt(textoValor(AJ_VIDRO_OPAC), 11, 1, 368, 296, 220, 0.75f);
+    ajcFoco(AJ_VIDRO_OPAC, 352, 230, 252, 94, 22);
+  }
+  if (controle) {
+    ajcFoco(ajc.op, 36, 36, 290, 288, 26);
+    ajcVidroControles(ajc.op, nivel);
+  }
 }
 // Movimento e relogio: o cartaz que anda (com o rastro da mola, ou parado
 // nas reduzidas) e a ilha do relogio no canto.

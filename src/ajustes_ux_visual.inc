@@ -106,6 +106,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_DET_BLUR_NAO_VISTOS: return "aj_eye-off";
     case AJ_DET_PROG_TRILHA: return "aj_activity";
     case AJ_PAGINA_ESTILO: return "aj_layout-dashboard";
+    case AJ_PAGINA_FUNDO: case AJ_PAGINA_FUNDO_COR: return "aj_image";
     case AJ_NT_IMDB: return "aj_star";
     case AJ_NT_TOMATES: return "aj_star";
     case AJ_NT_AUDIENCIA: return "aj_star";

@@ -624,6 +624,8 @@ int ajustes_detalhe_progresso_trilha(void);
 #define PAGINA_ESTILO_NETFLIX 5
 int ajustes_pagina_estilo(void);
 const char *ajustes_pagina_estilo_nome(void);   // chave i18n ("Vitrine")
+int ajustes_pagina_fundo(void);                 // 0 Arte, 1 Cor, 2 Imagem
+void ajustes_pagina_fundo_cor(float rgb[3]);
 float ajustes_detalhe_veu(void);
 int   ajustes_trailer_auto(void);      // trailer mudo no fundo da pagina de titulo
 int   ajustes_trailer_hero(void);      // trailer no destaque da home
@@ -834,6 +836,7 @@ float ajustes_atlas_vidro_intensidade(void);
 float ajustes_atlas_vidro_opacidade(void);
 float ajustes_atlas_vidro_desfoque(void);
 int   ajustes_atlas_vidro_cor(void);
+void  ajustes_atlas_vidro_cor_rgb(int cor, float *r, float *g, float *b);
 int   ajustes_vidro_fosco(void);
 // Raw Automatic preferences: quality/frost/animations/glass, bits 0..3.
 int   ajustes_efeitos_automaticos(void);

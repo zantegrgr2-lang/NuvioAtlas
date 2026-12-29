@@ -27,15 +27,15 @@ static void escalaComponentesForaDaTela(void) {
 }
 
 static void estilosPaginaPersistem(const char *dir) {
-  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA };
-  static const char *nomes[] = { "Vitrine", "Órbita" };
+  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA, PAGINA_ESTILO_ATLAS };
+  static const char *nomes[] = { "Vitrine", "Órbita", "Atlas" };
   int antes[AJ_N], perfil[AJ_N];
   char tem[AJ_N];
   char caminho[1024];
   FILE *f;
   memcpy(antes, valor, sizeof antes);
-  assert(OPCOES[AJ_PAGINA_ESTILO].n == 2 && valorPadrao[AJ_PAGINA_ESTILO] == 0);
-  for (int i = 0; i < 2; i++) {
+  assert(OPCOES[AJ_PAGINA_ESTILO].n == 3 && valorPadrao[AJ_PAGINA_ESTILO] == 0);
+  for (int i = 0; i < 3; i++) {
     valor[AJ_PAGINA_ESTILO] = i;
     assert(gravar());
     memcpy(valor, valorPadrao, sizeof valor);
@@ -44,6 +44,23 @@ static void estilosPaginaPersistem(const char *dir) {
     assert(ajustes_pagina_estilo() == estilos[i]);
     assert(!strcmp(ajustes_pagina_estilo_nome(), nomes[i]));
   }
+  assert(valorPadrao[AJ_PAGINA_FUNDO] == 0);
+  assert(valorPadrao[AJ_PAGINA_FUNDO_COR] == 12);
+  assert(OPCOES[AJ_PAGINA_FUNDO].n == 3);
+  valor[AJ_PAGINA_ESTILO] = 2;
+  valor[AJ_PAGINA_FUNDO] = 2;
+  valor[AJ_PAGINA_FUNDO_COR] = 4;
+  assert(gravar());
+  assert(perfilGravarVetor(1, valor));
+  memcpy(perfil, valorPadrao, sizeof perfil);
+  assert(perfilLerVetor(1, perfil, tem));
+  assert(tem[AJ_PAGINA_ESTILO] && perfil[AJ_PAGINA_ESTILO] == 2);
+  assert(tem[AJ_PAGINA_FUNDO] && perfil[AJ_PAGINA_FUNDO] == 2);
+  assert(tem[AJ_PAGINA_FUNDO_COR] && perfil[AJ_PAGINA_FUNDO_COR] == 4);
+  memcpy(valor, valorPadrao, sizeof valor);
+  ajustes_dir(dir);
+  assert(valor[AJ_PAGINA_ESTILO] == 2 && valor[AJ_PAGINA_FUNDO] == 2 &&
+         valor[AJ_PAGINA_FUNDO_COR] == 4);
   snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dir);
   for (int i = 2; i <= 3; i++) {
     f = fopen(caminho, "w"); assert(f);

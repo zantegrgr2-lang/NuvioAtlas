@@ -124,6 +124,12 @@ size_t trakt_token_tam(const char *);
 #include "catalogo.h"
 #include "reacao.h"
 #include "plrui.h"
+#include "trailer.h"
+static int atlasTrailerTeste = -1;
+static int atlasTrailerAberto(void) { return atlasTrailerTeste < 0 ? trailer_aberto() : atlasTrailerTeste; }
+static int atlasTrailerCheia(void) { return atlasTrailerTeste < 0 ? trailer_cheia() : 0; }
+#define trailer_aberto atlasTrailerAberto
+#define trailer_cheia atlasTrailerCheia
 static int cardMaterial, cardFrost, captionSolid, commentMaterial;
 // Record actual draw arguments, so missing hero offsets fail the PNG proof.
 static GfxRect serverRects[7];
@@ -213,6 +219,8 @@ static time_t detailShotTime(time_t *result) {
 #include "chipfonte2_probe.h"
 #endif
 #include NV_DETAIL_SOURCE
+#undef trailer_aberto
+#undef trailer_cheia
 #ifdef NV_CHIPFONTE2_PROOF
 #undef txt_linha
 #undef txt_linha_corta
@@ -716,6 +724,7 @@ static void abrir(int i, int nv, int sec, int col) {
 #include "detalheglass_checks.h"
 #include "detalhe_espaco_checks.h"
 #include "detalhe_b2_checks.h"
+#include "detail_atlas_checks.h"
 #ifdef NV_SHOT_HOOKS
 #include "vidro_c9_cache.h"
 #include "frost_stability.h"
@@ -765,6 +774,7 @@ int main(int argc, char **argv) {
   IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+  if (getenv("NUVIO_ATLAS_CHECK")) SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
   janela = SDL_CreateWindow("Nuvio: detalhe glass", SDL_WINDOWPOS_CENTERED,
                             SDL_WINDOWPOS_CENTERED, width, height,
                             SDL_WINDOW_OPENGL |
@@ -838,6 +848,7 @@ int main(int argc, char **argv) {
 #include "chipfonte2_shots.inc"
 #endif
   cacheFrases();
+  if (getenv("NUVIO_ATLAS_CHECK")) return atlas_checks();
 #ifdef NV_SHOT_HOOKS
   if (getenv("NUVIO_FROST_FLICKER")) return ff_run();
   if (getenv("NUVIO_FROST_STABILITY")) return fs_run();

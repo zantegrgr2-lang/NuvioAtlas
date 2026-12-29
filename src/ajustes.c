@@ -1036,6 +1036,8 @@ typedef enum {
   // Fluxo 02 · P-01 (Kfdu2): o estilo da pagina de detalhe do titulo na TV.
   // 0 Orbit (padrao) · 1 Tabs · 2 Stage · 3 Showcase. Por aparelho/perfil.
   AJ_PAGINA_ESTILO,
+  AJ_PAGINA_FUNDO,
+  AJ_PAGINA_FUNDO_COR,
   AJ_LEG_QUEIMAR,
   // "From another source" (2.0.9, #866): copies of one file shown once, and
   // sort like the addons. LOCAL, append-only.
@@ -1289,8 +1291,10 @@ static const char *V_FUNDO[] = { "Arte", "Arte borrada", "Frost" };
 static const char *const V_FUNDO_TV[] = { "Arte", "Arte borrada", "Luz ambiente" };
 static const char *V_VIDRO_OPAC[] = { "60%", "70%", "78%", "86%", "92%" };
 static const char *V_VIDRO_FOSCO[] = { "Desligado", "Ligado", "Automático" };
-static const char *V_ATLAS_VIDRO_NIVEL[] = { "Padrão", "Suave", "Forte" };
-static const char *V_ATLAS_VIDRO_COR[] = { "Padrão", "Azul", "Roxo", "Cor de destaque" };
+static const char *V_ATLAS_VIDRO_COR[] = {
+  "Padrão", "Azul", "Roxo", "Cor de destaque", "Verde",
+  "Vermelho", "Amarelo", "Dourado", "Rosa", "Branco"
+};
 // R4: segunda legenda. 0 = No topo (como sempre); 1 = empilhada logo acima da
 // principal, no pe da tela.
 static const char *V_LEG_CONTORNO_COR[] = { "Preto", "Branco", "Cinza", "Amarelo", "Verde", "Azul", "Vermelho" };
@@ -1817,7 +1821,8 @@ static const char *V_DET_PROG[] = { "Barras", "Trilha" };
 // O valor gravado e o indice DESTA lista (chave
 // paginaEstilo2Local); ajustes_pagina_estilo devolve o PAGINA_ESTILO_* de
 // ajustes.h, e a chave antiga paginaEstiloLocal (0..3) vira Vitrine ao ler.
-static const char *V_PAGINA_ESTILO[] = { "Vitrine", "Órbita" };
+static const char *V_PAGINA_ESTILO[] = { "Vitrine", "Órbita", "Atlas" };
+static const char *V_PAGINA_FUNDO[] = { "Arte", "Cor", "Imagem personalizada" };
 static const Opcao OPCOES[AJ_N] = {
   ESC("Qualidade máxima",           V_QUALIDADE, 4),
   ESC("Dolby Vision",               V_LIGA, 2),
@@ -2451,7 +2456,9 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Remover kit de Home"),
   ESC("Downmix estéreo Android", V_LIGA, 2),
   ESC("Progresso da temporada", V_DET_PROG, 2),
-  ESC("Estilo de página", V_PAGINA_ESTILO, 2),
+  ESC("Estilo de página", V_PAGINA_ESTILO, 3),
+  ESC("Fundo", V_PAGINA_FUNDO, 3),
+  ESC("Cor do fundo", V_FUNDO_DIN_COR, FUNDO_DIN_N_COR),
   ESC("Queimar ASS pelo TorBox", V_LIGA, 2),             // local: legendaQueimarLocal (2.0.9)
   ESC("Hide duplicates", V_LIGA, 2),                        // local: externalAudioHideCopiesLocal (2.0.9)
   ESC("Sort like the addons", V_LIGA, 2),                   // local: externalAudioSortAddonsLocal (2.0.9)
@@ -2469,10 +2476,10 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Troca automática do destaque", V_HERO_INTERVALO, 5),
   ESC("Sombra do destaque", V_HERO_SOMBRA, 3),
   ESC("Botão Surpreenda-me", V_LIGA, 2),
-  ESC("Intensidade do vidro", V_ATLAS_VIDRO_NIVEL, 3),
-  ESC("Transparência do vidro", V_ATLAS_VIDRO_NIVEL, 3),
-  ESC("Desfoque do vidro", V_ATLAS_VIDRO_NIVEL, 3),
-  ESC("Cor do vidro", V_ATLAS_VIDRO_COR, 4),
+  NUM("Intensidade do vidro", 0, 100, 5, "%"),
+  NUM("Transparência do vidro", 0, 100, 5, "%"),
+  NUM("Desfoque do vidro", 0, 100, 5, "%"),
+  ESC("Cor do vidro", V_ATLAS_VIDRO_COR, 10),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2924,6 +2931,8 @@ static const char *CHAVE[] = {
   "androidStereoDownmixLocal",
   "detalheProgressoTrilhaLocal",
   "paginaEstilo2Local",
+  "paginaFundoLocal",
+  "paginaFundoCorLocal",
   "legendaQueimarLocal",
   "externalAudioHideCopiesLocal",
   "externalAudioSortAddonsLocal",   // new key in 2.0.9: the old one held an index of another list
@@ -3257,7 +3266,7 @@ static int valor[] = {
   0, /* hero rotation: 7 s */
   0, /* hero shade: medium */
   0, /* Surprise me: on */
-  0, 0, 0, 0, /* Atlas glass: preserve existing appearance */
+  50, 50, 50, 0, /* Atlas glass: 50% keeps the original default look */
 };
 // S-19/S-21 (fluxo08 D0oiIl): o ajuste que o pacote "Avaliar TV" do Sense
 // mudou leva a marca do Sense na linha e a frase de origem na ajuda, enquanto
@@ -3287,13 +3296,15 @@ static const int valorPadrao[] = {
   0, /* hero rotation: 7 s */
   0, /* hero shade: medium */
   0, /* Surprise me: on */
-  0, 0, 0, 0, /* Atlas glass: preserve existing appearance */
+  50, 50, 50, 0, /* Atlas glass: 50% keeps the original default look */
 };
 _Static_assert(sizeof valor / sizeof *valor == AJ_N,
                "valor[] fora de sincronia com o enum AJ_*");
 _Static_assert(sizeof valorPadrao / sizeof *valorPadrao == AJ_N,
                "valorPadrao[] fora de sincronia com o enum AJ_*");
 static int performanceAutoVersao, vidroOpacVersao;
+static int atlasGlassPercentVersion;
+static int paginaEstiloVersao;
 static const int performanceAuto[] = {
   AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
   AJ_ANIM, AJ_VIDRO, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE
@@ -4331,19 +4342,45 @@ int ajustes_foco_acento(void) { return lig(AJ_FOCO_ACENTO); }
 int ajustes_brilho_cartao(void) { return lig(AJ_BRILHO_CARTAO); }
 float ajustes_atlas_vidro_intensidade(void) {
   int v = valor[AJ_ATLAS_VIDRO_INTENSIDADE];
-  return v == 1 ? 0.6f : v == 2 ? 1.6f : 1.0f;
+  if (v < 0) v = 0; else if (v > 100) v = 100;
+  return (float)v / 50.0f;
 }
 float ajustes_atlas_vidro_opacidade(void) {
   int v = valor[AJ_ATLAS_VIDRO_OPACIDADE];
-  return v == 1 ? 1.15f : v == 2 ? 0.80f : 1.0f;
+  if (v < 0) v = 0; else if (v > 100) v = 100;
+  return 1.4f - 0.8f * (float)v / 100.0f;
 }
 float ajustes_atlas_vidro_desfoque(void) {
   int v = valor[AJ_ATLAS_VIDRO_DESFOQUE];
-  return v == 1 ? 0.65f : v == 2 ? 1.2f : 1.0f;
+  if (v < 0) v = 0; else if (v > 100) v = 100;
+  return (float)v / 50.0f;
 }
 int ajustes_atlas_vidro_cor(void) {
   int v = valor[AJ_ATLAS_VIDRO_COR];
-  return v >= 0 && v <= 3 ? v : 0;
+  return v >= 0 && v < 10 ? v : 0;
+}
+void ajustes_atlas_vidro_cor_rgb(int cor, float *r, float *g, float *b) {
+  static const float paleta[10][3] = {
+    { 0.80f, 0.85f, 0.95f }, { 0.10f, 0.25f, 0.65f },
+    { 0.35f, 0.12f, 0.55f }, { 0.00f, 0.00f, 0.00f },
+    { 0.13f, 0.48f, 0.26f }, { 0.75f, 0.14f, 0.20f },
+    { 0.95f, 0.78f, 0.10f }, { 0.80f, 0.60f, 0.12f },
+    { 0.78f, 0.20f, 0.48f }, { 0.83f, 0.91f, 1.00f }
+  };
+  if (!r || !g || !b) return;
+  if (cor == 3) { ajustes_acento(r, g, b); return; }
+  if (cor < 0 || cor >= 10) cor = 0;
+  *r = paleta[cor][0]; *g = paleta[cor][1]; *b = paleta[cor][2];
+}
+static int atlasGlassPercentMigrar(int op, int v) {
+  static const int intensidade[] = { 50, 30, 80 };
+  static const int opacidade[] = { 50, 30, 75 };
+  static const int desfoque[] = { 50, 35, 60 };
+  if (v < 0 || v > 2) return v;
+  if (op == AJ_ATLAS_VIDRO_INTENSIDADE) return intensidade[v];
+  if (op == AJ_ATLAS_VIDRO_OPACIDADE) return opacidade[v];
+  if (op == AJ_ATLAS_VIDRO_DESFOQUE) return desfoque[v];
+  return v;
 }
 float ajustes_vidro_opacidade(void) {
   static const float F[] = { 0.60f, 0.70f, 0.78f, 0.86f, 0.92f };
@@ -5324,14 +5361,25 @@ int ajustes_detalhe_elenco_visto(void) { return lig(AJ_DET_ELENCO_VISTO); }
 int ajustes_detalhe_topo(void) { return valor[AJ_DET_TOPO] >= 0 && valor[AJ_DET_TOPO] < 3 ? valor[AJ_DET_TOPO] : 0; }
 int ajustes_detalhe_progresso_trilha(void) { return valor[AJ_DET_PROG_TRILHA] == 1; }
 int ajustes_pagina_estilo(void) {
-  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA };
+  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA, PAGINA_ESTILO_ATLAS };
   int v = valor[AJ_PAGINA_ESTILO];
-  return estilos[v >= 0 && v < 2 ? v : 0];
+  return estilos[v >= 0 && v < 3 ? v : 0];
 }
 // Nome (chave i18n) do estilo atual: "Vitrine" no Cinema B (menu "...").
 const char *ajustes_pagina_estilo_nome(void) {
   int v = valor[AJ_PAGINA_ESTILO];
-  return V_PAGINA_ESTILO[v >= 0 && v < 2 ? v : 0];
+  return V_PAGINA_ESTILO[v >= 0 && v < 3 ? v : 0];
+}
+int ajustes_pagina_fundo(void) {
+  int v = valor[AJ_PAGINA_FUNDO];
+  return v >= 0 && v < 3 ? v : 0;
+}
+static void paginaFundoCor(int v, float rgb[3]) {
+  if (v < 0 || v >= FUNDO_DIN_N_COR) v = FUNDO_DIN_COR_PADRAO;
+  corDeHex(TEMA_ACENTO[FUNDO_DIN_TEMA[v]].fill, &rgb[0], &rgb[1], &rgb[2]);
+}
+void ajustes_pagina_fundo_cor(float rgb[3]) {
+  paginaFundoCor(valor[AJ_PAGINA_FUNDO_COR], rgb);
 }
 float ajustes_detalhe_veu(void)       { int v = valor[AJ_DET_VEU]; return (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; }
 int   ajustes_trailer_auto(void)      {
@@ -6014,7 +6062,7 @@ static const char *const *literaisDe(int op) {
 static int limita(int op, int v) {
   const Opcao *o = &OPCOES[op];
   // Removed Atlas/Netflix selections fall back to Vitrine, including per-profile values.
-  if (op == AJ_PAGINA_ESTILO && (v == 2 || v == 3)) return 0;
+  if (op == AJ_PAGINA_ESTILO && v == 3) return 0;
   if (o->tipo == OP_ESCOLHA) return (v >= 0 && v < nValores(op)) ? v : valor[op];
   if (o->tipo == OP_NUMERO)  return v < o->min ? o->min : (v > o->max ? o->max : v);
   return valor[op];
@@ -6945,7 +6993,8 @@ void ajustes_dir(const char *dir) {
   int viuLingua[3] = { 0, 0, 0 };
   int escalaVersao = 0;
   perfilAntesPadraoOk = 0;
-  performanceAutoVersao = vidroOpacVersao = 0;
+  performanceAutoVersao = vidroOpacVersao = atlasGlassPercentVersion = 0;
+  paginaEstiloVersao = 0;
   for (unsigned i = 0; i < sizeof performanceAuto / sizeof *performanceAuto; i++)
     valor[performanceAuto[i]] = valorPadrao[performanceAuto[i]];
   /* viuLingua: [AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_AUD_LINGUA] vistos no
@@ -6985,7 +7034,7 @@ void ajustes_dir(const char *dir) {
   snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dirAjustes);
   notaFontes[0] = -1;
   valor[AJ_NT_ORDEM] = 0;
-  int migrarAmigosEstilo = 0;
+  int migrarAmigosEstilo = 0, migrarAtlasGlass = 0;
   f = fopen(caminho, "r");
   if (!f) {
     efeitos720Migrar(0);
@@ -7028,6 +7077,7 @@ void ajustes_dir(const char *dir) {
     int paginaEstiloAntigo = -1, viuPaginaEstilo = 0;
     int capAntigo = -1, viuCapTipos = 0;
     int amigosEstiloVersao = 0, amigosEstiloCru = -1;
+    int atlasGlassPercentVersionFile = 0, viuAtlasGlass[3] = { 0, 0, 0 };
     amigosEstiloPrevia = -1;
   while (fgets(linha, sizeof linha, f)) {
     char chave[64]; int v, i, inicio = 0;
@@ -7084,6 +7134,8 @@ void ajustes_dir(const char *dir) {
     if (!strcmp(chave, "friendsRowStyleVersaoLocal")) { amigosEstiloVersao = v; continue; }
     if (!strcmp(chave, "vidroOpacVersaoLocal")) { vidroOpacVersao = v; continue; }
     if (!strcmp(chave, "performanceAutoVersaoLocal")) { performanceAutoVersao = v; continue; }
+    if (!strcmp(chave, "atlasGlassPercentVersionLocal")) { atlasGlassPercentVersionFile = v; continue; }
+    if (!strcmp(chave, "paginaEstiloVersaoLocal")) { paginaEstiloVersao = v >= 1 ? 1 : 0; continue; }
     // "resolucao_ui" (ate a 2.0.1) virou "resolucaoUi" com Automatica na
     // frente: ver res_migrar. A chave nova, quando existe, vence.
     if (!strcmp(chave, "resolucao_ui")) { resAntiga = v; continue; }
@@ -7144,12 +7196,27 @@ void ajustes_dir(const char *dir) {
       if (i == AJ_AUD_LINGUA) viuLingua[2] = 1;
       if (i == AJ_HERO_SINOPSE_TAM) viuSinopse = 1;
       if (i == AJ_DTS_AC3) viuDtsTpk = 1;
+      if (i == AJ_ATLAS_VIDRO_INTENSIDADE) viuAtlasGlass[0] = 1;
+      if (i == AJ_ATLAS_VIDRO_OPACIDADE) viuAtlasGlass[1] = 1;
+      if (i == AJ_ATLAS_VIDRO_DESFOQUE) viuAtlasGlass[2] = 1;
       if (i == AJ_LEG2_TAMANHO && v >= 0 && v < 27) viuLeg2Escala = 1;
       if (i == AJ_AMIGOS_ESTILO) amigosEstiloCru = v;
       if (i == AJ_LEG2_OPACIDADE && v >= 0 && v <= LEG_OPAC_N) viuLeg2Opacidade = 1;
       break;
     }
   }
+  if (viuPaginaEstilo && paginaEstiloVersao < 1 && valor[AJ_PAGINA_ESTILO] >= 2)
+    valor[AJ_PAGINA_ESTILO] = 0;
+  if (atlasGlassPercentVersionFile < 1) {
+    if (viuAtlasGlass[0]) valor[AJ_ATLAS_VIDRO_INTENSIDADE] =
+        atlasGlassPercentMigrar(AJ_ATLAS_VIDRO_INTENSIDADE, valor[AJ_ATLAS_VIDRO_INTENSIDADE]);
+    if (viuAtlasGlass[1]) valor[AJ_ATLAS_VIDRO_OPACIDADE] =
+        atlasGlassPercentMigrar(AJ_ATLAS_VIDRO_OPACIDADE, valor[AJ_ATLAS_VIDRO_OPACIDADE]);
+    if (viuAtlasGlass[2]) valor[AJ_ATLAS_VIDRO_DESFOQUE] =
+        atlasGlassPercentMigrar(AJ_ATLAS_VIDRO_DESFOQUE, valor[AJ_ATLAS_VIDRO_DESFOQUE]);
+    atlasGlassPercentVersion = 1;
+    migrarAtlasGlass = 1;
+  } else atlasGlassPercentVersion = atlasGlassPercentVersionFile;
   // Restore the 100% factory default once for unversioned or v1 (85%-default)
   // profiles: never downgrade 100% to 85%, and bring factory/v1 85% saves back
   // to 100%. Explicit v2+ choices (including 85%) and other non-default scales
@@ -7227,7 +7294,7 @@ void ajustes_dir(const char *dir) {
   }
   fclose(f);
   efeitos720Migrar(1);
-  if (escalaVersao < ESCALA_TEXTO_VERSAO || migrarAmigosEstilo) gravar();
+  if (escalaVersao < ESCALA_TEXTO_VERSAO || migrarAmigosEstilo || migrarAtlasGlass) gravar();
   // "DINAMICA ESTILIZADA" SAIU (03/10/2026): a base tingida virou o Fundo
   // Frost, que vale para qualquer acento. Quem a tinha abre em Da arte + Frost
   // — a mesma cor viva, o mesmo fundo de um matiz so — e o arquivo e regravado.
@@ -7480,6 +7547,9 @@ static int gravarArquivoVetor(const int *vv) {
   fprintf(f, "friendsRowStyleVersaoLocal 1\n");
   fprintf(f, "vidroOpacVersaoLocal %d\n", vidroOpacVersao);
   fprintf(f, "performanceAutoVersaoLocal %d\n", performanceAutoVersao);
+  fprintf(f, "atlasGlassPercentVersionLocal %d\n",
+          atlasGlassPercentVersion > 0 ? atlasGlassPercentVersion : 1);
+  fprintf(f, "paginaEstiloVersaoLocal 1\n");
   if (memoriaEscolhida) fprintf(f, "texturasEscolhaLocal 1\n");
   if (bibliotecaFonteEscolhida) fprintf(f, "bibliotecaFonteEscolhidaLocal 1\n");
   {
@@ -8317,7 +8387,7 @@ int ajustes_aplicar_blob(const char *json) {
 // que uma chave a menos.
 static int somenteDesteAparelho(int op) {
   if (op == AJ_DET_PROG_TRILHA) return 1;
-  if (op == AJ_PAGINA_ESTILO) return 1;
+  if (op == AJ_PAGINA_ESTILO || op == AJ_PAGINA_FUNDO || op == AJ_PAGINA_FUNDO_COR) return 1;
   if (op == AJ_LEG_QUEIMAR) return 1;
   if (ajLegendaPrincipal(op) || ajLegendaSecundaria(op)) return 1;
   if (op >= AJ_FALHA_PROVEDORES && op < AJ_N) return 1;
@@ -8657,7 +8727,7 @@ static int perfilGravarVetor(int perfil, const int *v) {
   int fonteEscolhida = perfil == perfis_ativo() && !edPerfil ? bibliotecaFonteEscolhida :
                        anterior && strstr(anterior, "bibliotecaFonteEscolhidaLocal 1\n");
   free(anterior);
-  p = (size_t)snprintf(buf, sizeof buf, "bibliotecaFonteEscolhidaLocal %d\nfriendsRowStyleVersaoLocal 1\nescalaTextoVersaoLocal %d\n", fonteEscolhida, ESCALA_TEXTO_VERSAO);
+  p = (size_t)snprintf(buf, sizeof buf, "bibliotecaFonteEscolhidaLocal %d\nfriendsRowStyleVersaoLocal 1\nescalaTextoVersaoLocal %d\npaginaEstiloVersaoLocal 1\n", fonteEscolhida, ESCALA_TEXTO_VERSAO);
   for (i = 0; i < AJ_N; i++) {
     int k, val;
     if (!dePerfil(i)) continue;
@@ -8732,6 +8802,7 @@ static int perfilLerVetor(int perfil, int *v, char *tem) {
   if (!t) return 0;
   int focoAntigo = -1, leg2OpacidadeAntiga = -1, paginaEstiloAntigo = -1;
   int amigosVersao = 0, amigosCru = -1, escalaVersao = 0;
+  int paginaEstiloVersaoPerfil = 0;
   // Missing V2 means this profile still carries the old mute default.
   v[AJ_GUIA_PREVIA_SOM] = valorPadrao[AJ_GUIA_PREVIA_SOM];
   tem[AJ_GUIA_PREVIA_SOM] = 1;
@@ -8745,6 +8816,8 @@ static int perfilLerVetor(int perfil, int *v, char *tem) {
       amigosVersao = x;
     else if (sscanf(l, "%63s %d", chave, &x) == 2 && !strcmp(chave, "escalaTextoVersaoLocal"))
       escalaVersao = x;
+    else if (sscanf(l, "%63s %d", chave, &x) == 2 && !strcmp(chave, "paginaEstiloVersaoLocal"))
+      paginaEstiloVersaoPerfil = x >= 1 ? 1 : 0;
     else if (sscanf(l, "%63s %d", chave, &x) == 2 && !strcmp(chave, "legenda2OpacidadeLocal")) {
       if (x >= 0 && x <= 4) leg2OpacidadeAntiga = x;
     } else if (sscanf(l, "%63s %d", chave, &x) == 2 && !strcmp(chave, "paginaEstiloLocal"))
@@ -8761,6 +8834,8 @@ static int perfilLerVetor(int perfil, int *v, char *tem) {
       }
     l = fim ? fim + 1 : NULL;
   }
+  if (tem[AJ_PAGINA_ESTILO] && paginaEstiloVersaoPerfil < 1 && v[AJ_PAGINA_ESTILO] >= 2)
+    v[AJ_PAGINA_ESTILO] = 0;
   if (!tem[AJ_FOCO_TRAILER] && focoAntigo >= 0) {
     v[AJ_FOCO_TRAILER] = focoTrailerMigrar(focoAntigo);
     tem[AJ_FOCO_TRAILER] = 1;
@@ -10460,6 +10535,9 @@ static int uxDepOculta(int op) {
   if (!lig(AJ_LEG_ESTILO_LIGADO) &&
       (ajLegendaPrincipal(op) || op == AJ_LEG1_RESTAURAR))
     return 1;
+  if (op == AJ_PAGINA_FUNDO || op == AJ_PAGINA_FUNDO_COR)
+    if (ajustes_pagina_estilo() != PAGINA_ESTILO_ATLAS) return 1;
+  if (op == AJ_PAGINA_FUNDO_COR && ajustes_pagina_fundo() != 1) return 1;
   return 0;
 }
 /* depAlternavel: a busca ainda ve o que so falta um interruptor do caminho
@@ -10964,6 +11042,8 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_DET_DATA_CHEIA: return "Escreve a data de estreia por extenso em vez de só o ano.";
     case AJ_DET_VEU: return "Quanto a vinheta escura cobre a arte na tela do título. Cem por cento é o padrão; zero mostra a arte limpa — o texto pode ficar difícil de ler sobre cenas claras.";
     case AJ_PAGINA_ESTILO: return "O estilo da página e como os episódios mostram o progresso.";
+    case AJ_PAGINA_FUNDO: return "No estilo Atlas, escolha o fundo: arte do título, uma cor sólida ou a imagem personalizada da Home. Escolha a imagem em Tela inicial.";
+    case AJ_PAGINA_FUNDO_COR: return "Cor sólida usada pelo fundo enquadrado do estilo Atlas.";
     case AJ_DET_TRAILER_AUTO:
 #if defined(NV_TPK) && NV_TRAILER_CONTINUA_DETALHE
       // O trailer do cartaz continua na pagina (detail_abrir), com o som do

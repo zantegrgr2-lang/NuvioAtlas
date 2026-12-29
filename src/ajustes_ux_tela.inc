@@ -282,7 +282,8 @@ static const Item TELA[] = {
     // apresentacao, nao de dados. A categoria "Pagina do titulo" continua
     // existindo com o que sobra (veu, datas, notas, TMDB).
     ROT("Página do título"),
-      OPC(AJ_PAGINA_ESTILO), OPC(AJ_DET_PROG_TRILHA), OPC(AJ_DET_BLUR_NAO_VISTOS),
+      OPC(AJ_PAGINA_ESTILO), OPC(AJ_PAGINA_FUNDO), OPC(AJ_PAGINA_FUNDO_COR),
+      OPC(AJ_DET_PROG_TRILHA), OPC(AJ_DET_BLUR_NAO_VISTOS),
     MAIS(),
 
   // NOTAS (decisao do dono, 07/10): as onze "Notas no titulo" ficam a vista.

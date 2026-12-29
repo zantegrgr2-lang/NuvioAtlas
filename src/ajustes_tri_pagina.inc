@@ -850,6 +850,16 @@ static void pgPrevia(PvEst *e, int op, int v, float H) {
   memset(e, 0, sizeof *e);
   e->pg = pg; e->op = op; e->H = H;
   e->tipo = pg > 0 && pg < PG_N_PAGINAS ? PG_PAGINA[pg].tipo : PV_NADA;
+  if ((op == AJ_PAGINA_ESTILO && v == 2) || op == AJ_PAGINA_FUNDO || op == AJ_PAGINA_FUNDO_COR) {
+    e->tipo = PV_ATLAS_PAGINA;
+    e->atlasFundo = op == AJ_PAGINA_FUNDO ? v : valor[AJ_PAGINA_FUNDO];
+    e->atlasCor = op == AJ_PAGINA_FUNDO_COR ? v : valor[AJ_PAGINA_FUNDO_COR];
+    if (op == AJ_PAGINA_FUNDO_COR) e->atlasFundo = 1;
+  } else if (op == AJ_ATLAS_VIDRO_INTENSIDADE || op == AJ_ATLAS_VIDRO_OPACIDADE ||
+             op == AJ_ATLAS_VIDRO_DESFOQUE || op == AJ_ATLAS_VIDRO_COR) {
+    e->tipo = PV_ATLAS_VIDRO;
+    e->atlasValor = v;
+  }
   e->fora = pg > 0 && PG_PAGINA[pg].op != op;
   e->liga = ajTipo(op) == AJL_TOG ? v == 0 : -1;
   if (ajTipo(op) == AJL_ESC || ajTipo(op) == AJL_NUM) uxValorTexto(op, v, e->val, sizeof e->val);
@@ -2052,7 +2062,10 @@ static void pgAtualizar(float dt) {
   { PvEst e = pgI.e;
     unsigned ch = pgI.pv;
     int i;
-    if (uxEditor == 1 && uxOp >= 0 && uxOp == pgEdOp && nOpcoesLista(uxOp) <= 4 && OPCOES[uxOp].tipo == OP_ESCOLHA) {
+    if (uxEditor == 1 && uxOp >= 0 && uxOp == pgEdOp &&
+        ((nOpcoesLista(uxOp) <= 4 && OPCOES[uxOp].tipo == OP_ESCOLHA) ||
+         uxOp == AJ_PAGINA_FUNDO_COR || uxOp == AJ_ATLAS_VIDRO_INTENSIDADE ||
+         uxOp == AJ_ATLAS_VIDRO_OPACIDADE || uxOp == AJ_ATLAS_VIDRO_DESFOQUE || uxOp == AJ_ATLAS_VIDRO_COR)) {
       pgPrevia(&e, uxOp, uxPendente, 300.0f);
       if (uxOp == AJ_VIDRO) { e.tipo = PV_A_MATERIAL; e.pg = 0; e.liga = uxPendente == 1; }
       ch = pvChaveDe(&e);

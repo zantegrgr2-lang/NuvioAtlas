@@ -23,6 +23,7 @@ typedef struct {
   int tipo;               // PV_*
   int op, fora;           // opcao em foco; fora = nao e a que a prancha mostra em foco
   int liga;               // -1 nao e interruptor; 0 desligado; 1 ligado
+  int atlasValor, atlasFundo, atlasCor;
   char val[96], rot[128];
   float H;
 } PvEst;
@@ -572,6 +573,40 @@ static void pvVidro(const PgPagina *p) {
   pvT(TXT_VOD_21M, pvTexto(p->t[1], b, sizeof b), PC_TX, 74, 259 + pvOy, 690, 1);
   pvLinha(((GfxRect){ 74, 319, 414, 5 }), PC_MENTA);
 }
+static void pvAtlasPagina(void) {
+  GfxRect tela = { 0, 0, PV_W, pvE->H };
+  GfxRect quadro = { 70, 28, 700, pvE->H - 56 };
+  gfx_cor(tela, 0, 0.04f, 0.05f, 0.06f, 1);
+  if (pvE->atlasFundo == 1) {
+    float rgb[3];
+    paginaFundoCor(pvE->atlasCor, rgb);
+    gfx_cor(quadro, 20.0f / quadro.h, rgb[0] * .72f, rgb[1] * .72f, rgb[2] * .72f, 1);
+  } else {
+    pvImg("severance-hero", quadro, 20, 1);
+    gfx_cor(quadro, 20.0f / quadro.h, 0, 0, 0, .35f);
+  }
+  pvT(TXT_VOD_40B, "Ruptura", PC_TX, 100, 100, 540, 1);
+  pvT(TXT_VOD_21M, i18n("Temporada 1"), PC_TX, 102, 160, 540, 1);
+}
+static void pvAtlasVidro(void) {
+  GfxRect tela = { 0, 0, PV_W, pvE->H };
+  GfxRect painel = { 120, 45, 600, pvE->H - 90 };
+  float v = (float)pvE->atlasValor, r = .8f, g = .85f, b = .95f;
+  float opacidade = .72f;
+  pvImg("blade-runner-2049-hero", tela, 0, 1);
+  if (pvE->op == AJ_ATLAS_VIDRO_DESFOQUE && v > 0)
+    pvImgFosca("blade-runner-2049-hero", tela, painel, 20, 48.0f - .36f * v);
+  if (pvE->op == AJ_ATLAS_VIDRO_OPACIDADE) opacidade *= 1.4f - .8f * v / 100.0f;
+  gfx_cor(painel, 20.0f / painel.h, .055f, .059f, .071f, opacidade);
+  if (pvE->op == AJ_ATLAS_VIDRO_COR && pvE->atlasValor != 0) {
+    ajustes_atlas_vidro_cor_rgb(pvE->atlasValor, &r, &g, &b);
+    gfx_cor(painel, 20.0f / painel.h, r, g, b, .22f);
+  }
+  if (pvE->op == AJ_ATLAS_VIDRO_INTENSIDADE)
+    gfx_anel(painel, 20.0f / painel.h, 2, 1, 1, 1, .30f * v / 100.0f);
+  pvT(TXT_VOD_36B, "Blade Runner 2049", PC_TX, 150, 90, 540, 1);
+  pvT(TXT_VOD_21M, pvE->val, PC_TX, 150, 150, 540, 1);
+}
 static void pvGrande(const PgPagina *p) {
   char b[240];
   pvImg(p->arte, (GfxRect){ 0, 0, PV_W, pvE->H }, 0, 1);
@@ -947,6 +982,8 @@ static void pvPintar(const PvEst *e) {
     case PV_LATERAL: pvLateral(p); break;
     case PV_PERFIS: pvPerfis(p); break;
     case PV_VIDRO: pvVidro(p); break;
+    case PV_ATLAS_PAGINA: pvAtlasPagina(); break;
+    case PV_ATLAS_VIDRO: pvAtlasVidro(); break;
     case PV_GRANDE: pvGrande(p); break;
     case PV_PAGINA: pvPagina(p); break;
     case PV_NOTAS: pvNotas(p); break;
@@ -982,7 +1019,7 @@ static unsigned pvChaveDe(const PvEst *e) {
   char b[160];
   float ar, ag, ab;
   ajustes_acento(&ar, &ag, &ab);
-  snprintf(b, sizeof b, "%d.%d.%d.%d.%d.%.0f.%d.%d.%u.%d%d%d", e->pg, e->tipo, e->op, e->fora, e->liga, e->H, (int)ajustes_idioma(),
+  snprintf(b, sizeof b, "%d.%d.%d.%d.%d.%d.%d.%d.%.0f.%d.%d.%u.%d%d%d", e->pg, e->tipo, e->op, e->fora, e->liga, e->atlasValor, e->atlasFundo, e->atlasCor, e->H, (int)ajustes_idioma(),
            ajVid(), gfx_ctx_geracao(), (int)(ar * 255), (int)(ag * 255), (int)(ab * 255));
   { unsigned h = pvMistura(pvMistura(pvMistura(2166136261u, b), e->val), e->rot);
     int i;

@@ -6544,12 +6544,9 @@ void gfx_vidro_painel_sem_aro(GfxRect r, float raio, float fundo, float a) {
 static float vidroTom(float cinza);
 static void vidroColorir(float *r, float *g, float *b) {
   float cr, cg, cb;
-  switch (ajustes_atlas_vidro_cor()) {
-    case 1: cr = 0.10f; cg = 0.25f; cb = 0.65f; break;
-    case 2: cr = 0.35f; cg = 0.12f; cb = 0.55f; break;
-    case 3: ajustes_acento(&cr, &cg, &cb); break;
-    default: return;
-  }
+  int cor = ajustes_atlas_vidro_cor();
+  if (!cor) return;
+  ajustes_atlas_vidro_cor_rgb(cor, &cr, &cg, &cb);
   *r = *r * 0.8f + cr * 0.2f;
   *g = *g * 0.8f + cg * 0.2f;
   *b = *b * 0.8f + cb * 0.2f;

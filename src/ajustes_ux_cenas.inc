@@ -510,11 +510,25 @@ static void ajcCenaFundo(void) {
 static void ajcCenaVidro(int op) {
   float k = ajcVidro();
   float opac = op == AJ_VIDRO_OPAC ? 0.4f + 0.5f * ajc_onda(3.0f) : 0.6f + 0.08f * ajcValor(AJ_VIDRO_OPAC);
+  float nivel = uxEditor == 1 && uxOp == op ? uxPendente : ajcValor(op);
+  float ar = 0.80f, ag = 0.85f, ab = 0.95f;
   int i;
+  if (op == AJ_ATLAS_VIDRO_OPACIDADE)
+    opac *= 1.4f - 0.8f * nivel / 100.0f;
+  if (op == AJ_ATLAS_VIDRO_COR && nivel >= 0.5f)
+    ajustes_atlas_vidro_cor_rgb((int)lroundf(nivel), &ar, &ag, &ab);
   for (i = 0; i < 6; i++) ajc_cartaz(30 + i * 100, 50, 86, 260, i, 1);
   ajc_ret(120, 110, 400, 140, 22, 0.08f, 0.085f, 0.10f, (1 - k) * 0.97f + k * opac);
   if (k > 0.01f) {
-    ajc_ret(120, 110, 400, 140, 22, 0.8f, 0.85f, 0.95f, 0.10f * k);
+    ajc_ret(120, 110, 400, 140, 22, ar, ag, ab, 0.10f * k);
+    if (op == AJ_ATLAS_VIDRO_INTENSIDADE)
+      ajc_luz(120, 110, 400, 140, 22, 90, -30, 100, 1, 1, 1,
+              0.30f * nivel / 50.0f * k);
+    if (op == AJ_ATLAS_VIDRO_DESFOQUE)
+      ajc_ret(120, 110, 400, 140, 22, 0.84f, 0.88f, 0.96f,
+              0.25f * nivel / 100.0f * k);
+    if (op == AJ_ATLAS_VIDRO_COR && nivel >= 0.5f)
+      ajc_ret(120, 110, 400, 140, 22, ar, ag, ab, 0.22f * k);
     if (op != AJ_VIDRO_CONTORNO || ajcLig(op) > 0.5f) gfx_anel(ajc_r(120, 110, 400, 140), 22.0f / 140.0f, ajc_px(1.5f), 1, 1, 1, 0.3f * k);
     if (op == AJ_VIDRO_FOSCO && ajcLig(op) > 0.5f) ajc_ret(120, 110, 400, 140, 22, 0.5f, 0.5f, 0.55f, 0.25f);
   }
@@ -1422,7 +1436,10 @@ static void ajcCenaOpcao(int sec, int op) {
     case AJ_PS_FUNDO: case AJ_PS_CONTINUAR: ajcCenaPerfis(op); return;
     case AJ_COR_LOGO: ajcCenaCor(op); return;
     case AJ_FUNDO: ajcCenaFundo(); return;
-    case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: ajcCenaVidro(op); return;
+    case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE:
+    case AJ_ATLAS_VIDRO_INTENSIDADE: case AJ_ATLAS_VIDRO_OPACIDADE:
+    case AJ_ATLAS_VIDRO_DESFOQUE: case AJ_ATLAS_VIDRO_COR:
+      ajcCenaVidro(op); return;
     case AJ_FOCO_ACENTO: ajcCenaFocoAcento(op); return;
     case AJ_LOGO_APP: case AJ_ABERTURA: case AJ_ICONE_APP: ajcCenaMarca(op); return;
     case AJ_FONTE_UI: case AJ_TAMANHO_UI: case AJ_ESCALA_TEXTO: case AJ_ESCALA_COMPONENTES: case AJ_TAMANHO_AJUSTES: ajcCenaTexto(op); return;

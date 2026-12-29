@@ -2566,13 +2566,25 @@ static void carPasso(int d) {
   trailerFade = 0.0f; trailerCartaoPend = -1;
 }
 
+static int atlasPaginaAtiva(void) {
+  return layout_tv_ativo() && !detalheRetrato() &&
+         ajustes_pagina_estilo() == PAGINA_ESTILO_ATLAS;
+}
+
+static GfxRect atlasJanela(void) {
+  return (GfxRect){ NV_TELA_W / 12.0f, NV_TELA_H * 2.0f / 27.0f,
+                    NV_TELA_W * 5.0f / 6.0f, NV_TELA_H * 23.0f / 27.0f };
+}
+
 // A janela do cartao em cena NESTE quadro: cartao <-> tela cheia (cartao) e
 // cartaz da fileira <-> cartao (abrir/fechar, t).
 static GfxRect carBuraco(float *raioPx) {
   GfxRect c = { CAR_X, CAR_Y, NV_TELA_W - 2.0f * CAR_X, NV_TELA_H - CAR_Y - CAR_BAIXO };
   float k = layout_desktop_ativo() ? 0 : cartao, s = anim_politica_reduzida ? 1.0f : suave(t), r;
-  GfxRect h = { c.x * k, c.y * k, NV_TELA_W + (c.w - NV_TELA_W) * k, NV_TELA_H + (c.h - NV_TELA_H) * k };
-  r = CAR_RAIO * k;
+  GfxRect fim = atlasPaginaAtiva() ? atlasJanela() : (GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H };
+  GfxRect h = { fim.x + (c.x - fim.x) * k, fim.y + (c.y - fim.y) * k,
+                fim.w + (c.w - fim.w) * k, fim.h + (c.h - fim.h) * k };
+  r = (atlasPaginaAtiva() ? 22.0f : 0.0f) * (1.0f - k) + CAR_RAIO * k;
   if (s < 0.9999f) {
     h.x = carOrigem.x + (h.x - carOrigem.x) * s;
     h.y = carOrigem.y + (h.y - carOrigem.y) * s;
@@ -2932,10 +2944,18 @@ static void backdropRect(GfxRect *r, float *opac) {
   float opaca = paginaOpac(), s = anim_politica_reduzida ? 1.0f : opaca;   // reduzido: so a opacidade anda
   GfxRect de;
   home_hero_rect(&de.x, &de.y, &de.w, &de.h);
-  r->x = de.x + (0.0f - de.x) * s;
-  r->y = de.y + (0.0f - de.y) * s;
-  r->w = de.w + (NV_TELA_W - de.w) * s;
-  r->h = de.h + (NV_TELA_H - de.h) * s;
+  if (atlasPaginaAtiva()) {
+    GfxRect fim = atlasJanela();
+    r->x = de.x + (fim.x - de.x) * s;
+    r->y = de.y + (fim.y - de.y) * s;
+    r->w = de.w + (fim.w - de.w) * s;
+    r->h = de.h + (fim.h - de.h) * s;
+  } else {
+    r->x = de.x + (0.0f - de.x) * s;
+    r->y = de.y + (0.0f - de.y) * s;
+    r->w = de.w + (NV_TELA_W - de.w) * s;
+    r->h = de.h + (NV_TELA_H - de.h) * s;
+  }
   *opac = opaca;
 }
 
@@ -2963,6 +2983,7 @@ int detail_cobre_tela(void) {
   // encolhe ate ele. Desenha-la a saida inteira custava 40-58 ms por quadro na
   // C9 (medido, 01/10): home + folha misturada + cartao.
   if (carro) return !(saindo && carEsperaRect > 0) && carFolha() >= 0.999f;
+  if (atlasPaginaAtiva()) return paginaOpac() >= 0.999f;
   { GfxRect r; float opac;
     backdropRect(&r, &opac);
     if (opac < 0.999f) return 0;
@@ -3293,8 +3314,8 @@ static int secaoN(int r) {
       // ORBITA sem a secao de notas e sem o menu "Sobre <titulo>" no meio
       // (dono, 17/12/2026: "tira esse dois do orbit"). Vazias, saem do
       // empilhamento e do D-pad.
-      case SEC_ABAS_INFO: return paginaEstilo() == PAGINA_ESTILO_ORBITA ? 0 : N_ABAS_ROLAGEM - !ehSerie();
-      case SEC_NOTAS: return paginaEstilo() == PAGINA_ESTILO_ORBITA ? 0 : rolagemNotasBase() + secaoN(SEC_NUMEROS);
+      case SEC_ABAS_INFO: return paginaEstilo() == PAGINA_ESTILO_ORBITA || paginaEstilo() == PAGINA_ESTILO_ATLAS ? 0 : N_ABAS_ROLAGEM - !ehSerie();
+      case SEC_NOTAS: return paginaEstilo() == PAGINA_ESTILO_ORBITA || paginaEstilo() == PAGINA_ESTILO_ATLAS ? 0 : rolagemNotasBase() + secaoN(SEC_NUMEROS);
       case SEC_ELENCO: return ci ? ci->nElenco : 0;
       case SEC_MUSICAS: return mus_faixas(ci ? ci->imdb : "", musTemp());
       default: break;
@@ -3695,7 +3716,8 @@ static int paginaEstilo(void) {
   if (!heroSpecAtivo()) return PAGINA_ESTILO_ORBITA;
   int v = ajustes_pagina_estilo();
   // Atlas e Netflix usam a navegacao de Orbita e tem o proprio hero.
-  return v >= PAGINA_ESTILO_TABS && v <= PAGINA_ESTILO_VITRINE ? v : PAGINA_ESTILO_ORBITA;
+  return v == PAGINA_ESTILO_ATLAS ? v :
+         v >= PAGINA_ESTILO_TABS && v <= PAGINA_ESTILO_VITRINE ? v : PAGINA_ESTILO_ORBITA;
 }
 // Stage: o palco emoldurado na tela (iqYfG — margens de 48/96, cantos da arte
 // redondos; a interface senta dentro da moldura a partir de x 160).
@@ -7790,6 +7812,8 @@ static void heroSpec(float a, float desloc) {
   d.maisOculto = detmais_cobre();
   float coluna = d.estilo == PAGINA_ESTILO_ATLAS ? 96.0f : 120.0f;
   float dxCarro = carro ? heroDx - (coluna - 96.0f) * carTxt : 0.0f;
+  if (d.estilo == PAGINA_ESTILO_ATLAS)
+    dxCarro += carro ? (96.0f - atlasJanela().x) * (1.0f - cartao) : 96.0f;
   { // STAGE: o bloco do hero senta DENTRO da moldura (x 160 contra 120).
     // CB-23/24 · cartao do carrossel: a coluna segue heroDx (o voo, a tira
     // de titulos e a mola do texto carTxt, ja com os 72 da borda do cartao;
@@ -11845,6 +11869,52 @@ static float heroArteChega(int tem) {
   anim_politica_reduzida = red;
   return a;
 }
+
+static void atlasDesenhaPainel(GfxRect r, float raio, float a, int video) {
+  int modo = ajustes_pagina_fundo(), poster = arteDetalheEhPoster(idx);
+  const char *arte = arteDe(idx);
+  float base = a * (video ? 1.0f - trailerFade : 1.0f);
+  float cantos = raio / fmaxf(r.h, 1.0f);
+  if (modo == 2) {
+    const char *custom = ajustes_home_backdrop();
+    if (custom && tex_obter_hero(custom)) { arte = custom; poster = 0; }
+  }
+  if (video) gfx_furo_raio(r, cantos);
+  if (modo == 1) {
+    float rgb[3];
+    ajustes_pagina_fundo_cor(rgb);
+    gfx_cor(r, cantos, rgb[0] * .72f, rgb[1] * .72f, rgb[2] * .72f, base);
+  } else {
+    GLuint tex = arte ? tex_obter_hero(arte) : 0;
+    float chegada = heroArteChega(tex != 0);
+    if (!tex || chegada < 1.0f || poster) {
+      float cr, cg, cb;
+      ajustes_acento(&cr, &cg, &cb);
+      gfx_cor(r, cantos, NV_COR_FUNDO_R + cr * .12f,
+              NV_COR_FUNDO_G + cg * .12f, NV_COR_FUNDO_B + cb * .12f,
+              base * (poster ? 1.0f : 1.0f - chegada));
+    }
+    if (tex) {
+      float janela[4];
+      memcpy(janela, gfx_janela_atual, sizeof janela);
+      gfx_janela_atual[0] = r.x / NV_TELA_W; gfx_janela_atual[1] = r.y / NV_TELA_H;
+      gfx_janela_atual[2] = r.w / NV_TELA_W; gfx_janela_atual[3] = r.h / NV_TELA_H;
+      gfx_tex_aspect_atual = tex_aspecto(arte);
+      if (poster) {
+        float aspecto = gfx_tex_aspect_atual > .05f ? gfx_tex_aspect_atual : 2.0f / 3.0f;
+        float h = r.h * .9f, w = fminf(h * aspecto, r.w * .42f);
+        h = w / aspecto;
+        GfxRect cartaz = { r.x + r.w - w - r.w * .045f, r.y + (r.h - h) * .5f, w, h };
+        gfx_rect(cartaz, tex, GFX_HERO, 0, 0, 0, 0, 0, 0, 0, base * chegada);
+      } else {
+        gfx_rect(r, tex, GFX_JANELA, 0, 0, 1, cantos, 1, 1, 1, base * chegada);
+      }
+      gfx_tex_aspect_atual = 0;
+      memcpy(gfx_janela_atual, janela, sizeof janela);
+    }
+  }
+}
+
 static void carFundo(void) {
   int veusCb = carVeusCb();
   float s = suave(t), raio, passo, veuPag, veu, a;
@@ -11855,7 +11925,8 @@ static void carFundo(void) {
   float arteAlpha = heroArteChega(texAtual != 0);
   int k;
   int comTrailer = trailerFade > 0.005f && trailer_aberto() && !trailer_cheia();
-  int especial = !comTrailer && fundoCarEspecial();
+  int atlas = atlasPaginaAtiva();
+  int especial = !atlas && !comTrailer && fundoCarEspecial();
   // A FOLHA FECHA EM UM TERCO DA ABERTURA (e abre so no ultimo terco da
   // volta): e quando ela fica opaca que a home deixa de ser desenhada, e home +
   // folha misturada + cartoes no mesmo quadro passava de 40 ms na C9 (medido,
@@ -11876,9 +11947,9 @@ static void carFundo(void) {
       fundo_borrada_veu(-1.0f);
       if (pg > 0.005f) gfx_cor(tela, 0.0f, 0.043f, 0.047f, 0.055f, 0.55f * pg * expandida * a);
       nv_ambiente_forca = 1.0f;
-    } else gfx_ambiente(expandida * a);
+    } else if (!atlas) gfx_ambiente(expandida * a);
   }
-  if (!especial && !comTrailer)
+  if (!atlas && !especial && !comTrailer)
     fundoEsperaArte(tela, chao * a * (1.0f - arteAlpha));
   // Hero [spec]: a pagina assentada nao tem o veu do cartao, so os veus da
   // prancha (dethero_veus). O do cartao some enquanto os da pagina entram
@@ -11898,6 +11969,15 @@ static void carFundo(void) {
     // home meio apagada, um cartao grande a meia forca le como borrao.
     { float ak = k == carAplicado ? a : anim_clamp((s - 0.55f) * 2.2f, 0.0f, 1.0f);
       if (ak <= 0.004f) continue;
+      if (atlas && k == carAplicado && expandida > 0.0f) {
+        if (cartao > 0.0f && tex) {
+          gfx_tex_aspect_atual = tex_aspecto(arte);
+          gfx_rect(r, tex, GFX_JANELA, CAR_VEU, 0, 0, raio / r.h,
+                   1, 1, 1, ak * cartao);
+        }
+        atlasDesenhaPainel(r, raio, ak * expandida, comTrailer);
+        continue;
+      }
       // TRAILER NO CARTAO: furo com os cantos do cartao (fora dele a folha
       // opaca fica), a arte apaga por cima com trailerFade quando o primeiro
       // quadro chega, e o veu sozinho (cor r=0) segue por cima do video.
@@ -11997,7 +12077,7 @@ static int detalheFundo(float s) {
   home_hero_rect(&origem.x, &origem.y, &origem.w, &origem.h);
   int cheia = heroSpecAtivo() && origem.x <= 0.5f && origem.y <= 0.5f &&
               origem.x + origem.w >= NV_TELA_W - 0.5f && origem.y + origem.h >= NV_TELA_H - 0.5f;
-  if (!cheia && !detail_cobre_tela() && !carDesenhaFundo()) {
+  if (!atlasPaginaAtiva() && !cheia && !detail_cobre_tela() && !carDesenhaFundo()) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, opac);   // #0d0d0d, o fundo do web
     // Imersiva: a MESMA luz que main.c pinta depois do clear, subindo junto
@@ -12025,6 +12105,14 @@ static int detalheFundo(float s) {
   backdropRect(&alvo, &aEntrada);
   const char *arte = arteDe(idx);
   if (carDesenhaFundo()) { carFundo(); return 0; }
+  if (atlasPaginaAtiva()) {
+    GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+    int video = trailerFade > 0.005f && trailer_aberto() && !trailer_cheia();
+    gfx_cor(tela, 0, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, aEntrada);
+    if (heroSpecAtivo()) alvo.y -= rolagemSubida();
+    atlasDesenhaPainel(alvo, 22.0f, aEntrada, video);
+    return 0;
+  }
   // The zoom and settled page share the same base, background mode and veil.
   // Keep the tinted base while artwork decodes; reveal it without a black frame.
   if (!detalheRetrato() && !heroServidor()) {

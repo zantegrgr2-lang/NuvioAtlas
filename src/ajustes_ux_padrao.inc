@@ -459,3 +459,5 @@
   1, /* Downmix estéreo Android: desligado (V_LIGA: 1 = off) */
   0, /* Progresso da temporada: barras */
   0, /* Estilo de página: Vitrine (17/12/2026; 1 = Órbita) */
+  0, /* Fundo da página: arte do título */
+  12, /* Cor do fundo da página: Oceano */

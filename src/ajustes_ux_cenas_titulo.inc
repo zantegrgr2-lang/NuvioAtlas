@@ -829,6 +829,23 @@ static void ajcT_paginaEstiloMini(int estilo, float alfa) {
     for (i = 0; i < 4; i++) ajc_cartaz(30 + i * 152, 222, 138, 78, 2 + i, 0.55f);
     ajc_barra(30, 342, 60, 0.5f);
     for (i = 0; i < 6; i++) ajc_ret(104 + i * 62, 346, 48, 8, 4, 1, 1, 1, i ? 0.22f : 0.7f);
+  } else if (estilo == PAGINA_ESTILO_ATLAS) {
+    // ATLAS: a arte fica enquadrada ao centro e não ocupa toda a tela.
+    ajc_ret(0, 0, 640, 360, 0, 0.055f, 0.065f, 0.075f, 1);
+    ajc_ret(38, 24, 564, 312, 22, 0.12f, 0.14f, 0.16f, 1);
+    int fundo = uxEditor == 1 && uxOp == AJ_PAGINA_FUNDO ? uxPendente : valor[AJ_PAGINA_FUNDO];
+    if (fundo == 1 || (uxEditor == 1 && uxOp == AJ_PAGINA_FUNDO_COR)) {
+      float rgb[3];
+      int cor = uxEditor == 1 && uxOp == AJ_PAGINA_FUNDO_COR ? uxPendente : valor[AJ_PAGINA_FUNDO_COR];
+      paginaFundoCor(cor, rgb);
+      ajc_ret(38, 24, 564, 312, 22, rgb[0], rgb[1], rgb[2], 0.92f);
+    } else {
+      ajc_cartaz(38, 24, 564, 312, 6, 1);
+      ajc_veu(38, 24, 564, 312, 2, 0.46f);
+      ajcT_heroMob(0);
+    }
+    ajc_ret(52, 260, 150, 18, 9, 1, 1, 1, 0.88f);
+    ajc_barras(52, 286, 220, 2, 0.8f);
   } else {
     // VITRINE: hero com os cartoes ricos de previa na base.
     ajcT_heroMob(1);
@@ -849,7 +866,7 @@ static void ajcT_paginaEstilo(void) {
   float agora = ajc_t();
   // O valor e o indice da lista; a mini desenha PAGINA_ESTILO_*.
   int v = uxEditor == 1 && uxOp == AJ_PAGINA_ESTILO ? uxPendente : valor[AJ_PAGINA_ESTILO];
-  v = v == 1 ? PAGINA_ESTILO_ORBITA : PAGINA_ESTILO_VITRINE;
+  v = v == 1 ? PAGINA_ESTILO_ORBITA : v == 2 ? PAGINA_ESTILO_ATLAS : PAGINA_ESTILO_VITRINE;
   float dt = agora - inicio;
   if (dt < 0) dt += 3600; // relogio do kit volta a zero a cada hora
   float t = anim_clamp(dt / .18f, 0, 1);
@@ -902,6 +919,10 @@ static int ajcNovaTitulo(int sec, int op) {
       return 1;
     }
     case AJ_PAGINA_ESTILO: ajcT_paginaEstilo(); return 1;
+    case AJ_PAGINA_FUNDO:
+    case AJ_PAGINA_FUNDO_COR:
+      ajcT_paginaEstiloMini(PAGINA_ESTILO_ATLAS, 1);
+      return 1;
     case AJ_DET_VEU: ajcT_veu(); return 1;
     case AJ_DET_DATA_CHEIA: ajcT_dataCheia(op); return 1;
     case AJ_TMDB_LIGADO: ajcT_tmdbTudo(ajcT_quadro(op)); return 1;
