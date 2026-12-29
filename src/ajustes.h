@@ -830,6 +830,10 @@ int   ajustes_teste_op_pagina_estilo(void);
 // Fundo atras dos paineis (Aparencia › Fundo): 0 Arte, 1 Arte borrada, 2 Frost.
 int   ajustes_fundo(void);
 float ajustes_vidro_opacidade(void);   // 0,60..0,92; 0,78 = o vidro de sempre
+float ajustes_atlas_vidro_intensidade(void);
+float ajustes_atlas_vidro_opacidade(void);
+float ajustes_atlas_vidro_desfoque(void);
+int   ajustes_atlas_vidro_cor(void);
 int   ajustes_vidro_fosco(void);
 // Raw Automatic preferences: quality/frost/animations/glass, bits 0..3.
 int   ajustes_efeitos_automaticos(void);

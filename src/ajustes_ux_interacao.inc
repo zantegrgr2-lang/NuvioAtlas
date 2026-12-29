@@ -85,6 +85,8 @@ static int uxRequisito(int op) {
     case AJ_FONTE_GRUPO_SESSOES: return AJ_FONTE_GRUPO;
     case AJ_LINK_PRAZO: return AJ_LINK_REUSAR;
     case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return AJ_VIDRO;
+    case AJ_ATLAS_VIDRO_INTENSIDADE: case AJ_ATLAS_VIDRO_OPACIDADE:
+    case AJ_ATLAS_VIDRO_DESFOQUE: case AJ_ATLAS_VIDRO_COR: return AJ_VIDRO;
     case AJ_RAIL: case AJ_RAIL_BLUR: return AJ_RAIL_MODERNA;
     case AJ_HERO_CHEIO: return AJ_HOME_LAYOUT;
     case AJ_HERO_CATALOGOS: return AJ_HERO;

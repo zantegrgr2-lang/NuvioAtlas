@@ -1062,6 +1062,8 @@ typedef enum {
   AJ_HERO_INTERVALO,
   AJ_HERO_SOMBRA,
   AJ_MENU_SURPRESA,
+  AJ_ATLAS_VIDRO_INTENSIDADE, AJ_ATLAS_VIDRO_OPACIDADE,
+  AJ_ATLAS_VIDRO_DESFOQUE, AJ_ATLAS_VIDRO_COR,
   AJ_N
 } OpcaoId;
 #define AJ_OPENSEEK_ULT AJ_OPENSEEK_REJEITAR
@@ -1287,6 +1289,8 @@ static const char *V_FUNDO[] = { "Arte", "Arte borrada", "Frost" };
 static const char *const V_FUNDO_TV[] = { "Arte", "Arte borrada", "Luz ambiente" };
 static const char *V_VIDRO_OPAC[] = { "60%", "70%", "78%", "86%", "92%" };
 static const char *V_VIDRO_FOSCO[] = { "Desligado", "Ligado", "Automático" };
+static const char *V_ATLAS_VIDRO_NIVEL[] = { "Padrão", "Suave", "Forte" };
+static const char *V_ATLAS_VIDRO_COR[] = { "Padrão", "Azul", "Roxo", "Cor de destaque" };
 // R4: segunda legenda. 0 = No topo (como sempre); 1 = empilhada logo acima da
 // principal, no pe da tela.
 static const char *V_LEG_CONTORNO_COR[] = { "Preto", "Branco", "Cinza", "Amarelo", "Verde", "Azul", "Vermelho" };
@@ -2465,6 +2469,10 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Troca automática do destaque", V_HERO_INTERVALO, 5),
   ESC("Sombra do destaque", V_HERO_SOMBRA, 3),
   ESC("Botão Surpreenda-me", V_LIGA, 2),
+  ESC("Intensidade do vidro", V_ATLAS_VIDRO_NIVEL, 3),
+  ESC("Transparência do vidro", V_ATLAS_VIDRO_NIVEL, 3),
+  ESC("Desfoque do vidro", V_ATLAS_VIDRO_NIVEL, 3),
+  ESC("Cor do vidro", V_ATLAS_VIDRO_COR, 4),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2933,6 +2941,8 @@ static const char *CHAVE[] = {
   "heroIntervalLocal",
   "heroShadeLocal",
   "surpriseMeLocal",
+  "atlasGlassIntensityLocal", "atlasGlassTransparencyLocal",
+  "atlasGlassBlurLocal", "atlasGlassColorLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3247,6 +3257,7 @@ static int valor[] = {
   0, /* hero rotation: 7 s */
   0, /* hero shade: medium */
   0, /* Surprise me: on */
+  0, 0, 0, 0, /* Atlas glass: preserve existing appearance */
 };
 // S-19/S-21 (fluxo08 D0oiIl): o ajuste que o pacote "Avaliar TV" do Sense
 // mudou leva a marca do Sense na linha e a frase de origem na ajuda, enquanto
@@ -3276,6 +3287,7 @@ static const int valorPadrao[] = {
   0, /* hero rotation: 7 s */
   0, /* hero shade: medium */
   0, /* Surprise me: on */
+  0, 0, 0, 0, /* Atlas glass: preserve existing appearance */
 };
 _Static_assert(sizeof valor / sizeof *valor == AJ_N,
                "valor[] fora de sincronia com o enum AJ_*");
@@ -4317,6 +4329,22 @@ static void ajustes_heranca_restaurar_base(void) {
 }
 int ajustes_foco_acento(void) { return lig(AJ_FOCO_ACENTO); }
 int ajustes_brilho_cartao(void) { return lig(AJ_BRILHO_CARTAO); }
+float ajustes_atlas_vidro_intensidade(void) {
+  int v = valor[AJ_ATLAS_VIDRO_INTENSIDADE];
+  return v == 1 ? 0.6f : v == 2 ? 1.6f : 1.0f;
+}
+float ajustes_atlas_vidro_opacidade(void) {
+  int v = valor[AJ_ATLAS_VIDRO_OPACIDADE];
+  return v == 1 ? 1.15f : v == 2 ? 0.80f : 1.0f;
+}
+float ajustes_atlas_vidro_desfoque(void) {
+  int v = valor[AJ_ATLAS_VIDRO_DESFOQUE];
+  return v == 1 ? 0.65f : v == 2 ? 1.2f : 1.0f;
+}
+int ajustes_atlas_vidro_cor(void) {
+  int v = valor[AJ_ATLAS_VIDRO_COR];
+  return v >= 0 && v <= 3 ? v : 0;
+}
 float ajustes_vidro_opacidade(void) {
   static const float F[] = { 0.60f, 0.70f, 0.78f, 0.86f, 0.92f };
   int v = valor[AJ_VIDRO_OPAC];
@@ -10167,6 +10195,8 @@ static int inativa(int op) {
     case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ:
       return !ampliarUiVale() || !ajustes_ampliar_app() || !gpun_ampliacao_ativa();
     case AJ_VIDRO_CONTORNO: return valor[AJ_VIDRO] == 1;
+    case AJ_ATLAS_VIDRO_INTENSIDADE: case AJ_ATLAS_VIDRO_OPACIDADE:
+    case AJ_ATLAS_VIDRO_DESFOQUE: case AJ_ATLAS_VIDRO_COR: return !ajustes_vidro();
     case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
     case AJ_RAIL:         return ajustes_rail_moderna();
     case AJ_MENU_TOPO:    return ajustes_home_layout() == HOME_LAYOUT_DINAMICA;
@@ -11004,6 +11034,10 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_LAYOUT_AJUSTES: return "Painel mostra uma prévia ao lado das opções. Lista põe as categorias e as opções uma embaixo da outra, com a explicação logo abaixo da linha em foco.";
     case AJ_TEMA: return "Cor do botão em foco e das marcas de estado. Os claros levam texto escuro, os profundos texto branco — sempre a 4,5:1 ou mais.";
     case AJ_VIDRO_OPAC: return "Teste: quanto os painéis de vidro deixam a arte aparecer. O valor do meio é o de hoje; menos é mais transparente, mais é mais escuro e fácil de ler.";
+    case AJ_ATLAS_VIDRO_INTENSIDADE: return "Ajusta o brilho das bordas do vidro.";
+    case AJ_ATLAS_VIDRO_OPACIDADE: return "Ajusta a transparência dos painéis de vidro.";
+    case AJ_ATLAS_VIDRO_DESFOQUE: return "Ajusta o desfoque do fundo quando o vidro fosco está disponível.";
+    case AJ_ATLAS_VIDRO_COR: return "Escolhe o tom dos painéis de vidro.";
     case AJ_VIDRO_QUALIDADE: return "Quanto o vidro custa na GPU desta TV. Automática (padrão): vidro fosco com desfoque; se a TV engasgar, passa sozinha ao vidro esfumaçado até reiniciar o app. Desempenho: vidro esfumaçado em todo lugar, sem desfoque. Alta: sempre o desfoque. Vale só nesta TV.";
     case AJ_VIDRO_FOSCO: return "Teste: põe a arte borrada atrás de cada painel de vidro, como um vidro jateado. Onde não há arte borrada, o vidro fica como sempre.";
     case AJ_FUNDO:
@@ -13176,6 +13210,7 @@ static int definirValorDireto(int op, int novo) {
     gfx_escala_txt_definir(ajustes_escala_componentes());
   }
   if ((op == AJ_DV_MKV || op == AJ_DV7 || op == AJ_DV7_MAPPING) && antes != 0 && novo == 0) video_dv_guard_reiniciar();
+  if (op == AJ_ATLAS_VIDRO_DESFOQUE) gfx_vidro_sujar();
   if (op == AJ_LIVETV_SUGERIR) guia_sugestoes_mudaram();
   if (op == AJ_LIVETV_AGRUPAR) guia_reordenar();
   if (op == AJ_FIL_LIMITE) {

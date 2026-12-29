@@ -9025,7 +9025,8 @@ static void palcoUniao(int r, float cardY, float lw, float artH) {
   // cobre a metade do poster — e a emenda some.
   GfxRect uniao = { p.x - NV_PALCO_INFO_VAO - lw, p.y,
                     p.w + NV_PALCO_INFO_VAO + lw, p.h };
-  gfx_cor(uniao, 22.0f / uniao.h, GFX_TOK_RGB(NV_C_HOME21_C_121316), 0.97f);
+  if (ajustes_vidro()) gfx_vidro_painel(uniao, 22.0f / uniao.h, 0.97f, 1);
+  else gfx_cor(uniao, 22.0f / uniao.h, GFX_TOK_RGB(NV_C_HOME21_C_121316), 0.97f);
 }
 // O holofote so acende com o foco NA fileira Palco (nem no destaque, nem em
 // outra fileira): fora dela o veu apaga e nada e desenhado.
@@ -9094,8 +9095,8 @@ static void desenhaFicha(const CatItem *it, const char *path, GLuint tex, float 
     gfx_rect((GfxRect){b.x - 12, b.y - 6, b.w + 24, b.h + 28},
              0, GFX_SOMBRA, f, 0, 0, .07f, 0, 0, 0, .55f);
   }
-  // DESIGN.md solid surface, even when the rest of the app uses glass.
-  gfx_cor(b, radius, GFX_TOK_RGB(NV_C_HOME21_C_121316), 1);
+  if (ajustes_vidro()) gfx_vidro_painel(b, radius, 0.97f, 1);
+  else gfx_cor(b, radius, GFX_TOK_RGB(NV_C_HOME21_C_121316), 1);
   GfxRect poster = {b.x, b.y, pw, b.h};
   gfx_tex_aspect_atual = path ? tex_aspecto(path) : 0;
   if (tex) gfx_rect(poster, tex, GFX_CARD, 0, 0, 0, radius, 1, 1, 1, artAlpha);
@@ -9329,7 +9330,8 @@ static void desenhaPilha(const Fileira *f, int coluna, int stackN, float px, flo
   s *= gfx_poster_k();
   const float w = larguraDe(FILEIRA_TOP10) * (s / gfx_poster_k());
   const GfxRect painel = { px, py, w, h };
-  gfx_cor(painel, 18.0f / h, GFX_TOK_RGB(NV_C_HOME21_C_121316), 0.94f);
+  if (ajustes_vidro()) gfx_vidro_chip(painel, 18.0f / h, 0.94f, 1);
+  else gfx_cor(painel, 18.0f / h, GFX_TOK_RGB(NV_C_HOME21_C_121316), 0.94f);
   gfx_anel(painel, 18.0f / h, 1.0f, 1, 1, 1, 0.06f);
   int ini = coluna * 3, fim = ini + 3;
   if (fim > stackN) fim = stackN;
