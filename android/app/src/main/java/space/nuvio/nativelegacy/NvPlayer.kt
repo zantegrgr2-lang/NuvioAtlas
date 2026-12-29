@@ -1262,7 +1262,7 @@ object NvPlayer {
         soltarPreparo()
         pedidos.incrementAndGet()
         liberar()
-        afrRestaurar()
+        afrRestaurar(forcar = true)
         esquecerQuadro(); CacheMidia.descartar("app exit")
         val sv = superficie
         if (sv != null) (sv.parent as? FrameLayout)?.removeView(sv)
@@ -1334,6 +1334,7 @@ object NvPlayer {
             // Retomou (usuario ou sessao retida): re-aplica o modo se ele foi
             // restaurado numa saida/pausa do sistema. No-op quando ja bate.
             if (!pausaPedida) afrAplicar()
+            else if (nativeAfr() == AFR_INICIAR_PARAR) afrRestaurar()
             if(pausaPedida) AudioFeedDiagnostics.resetContinuity()
         }
     }
@@ -2504,6 +2505,9 @@ object NvPlayer {
     // Surface.setFrameRate. O modo pedido guardado aqui e restaurado no
     // liberar()/encerrar() — a TV volta ao que o usuario tinha de fabrica.
     private var afrModoAnterior = -1
+    // ajustes_afr(): 0 desligado, 1 automatico.
+    private const val AFR_SEMPRE = 2
+    private const val AFR_INICIAR_PARAR = 3
     // Selo do titulo desta abertura ("" = trailer/canal): o AFR so vale para o
     // titulo — um trailer de 24 fps na home de 60 Hz nao pode apagar a tela.
     private var afrTitulo = ""
@@ -2535,11 +2539,18 @@ object NvPlayer {
     }
 
     private fun afrAplicar() {
-        if (nativeAfr() != 1 || afrTitulo.isEmpty()) return
+        val modo = nativeAfr()
+        if (modo == 0 || afrTitulo.isEmpty()) return
+        if (modo == AFR_INICIAR_PARAR && pausaPedida) return
         val act = activity ?: return
         val display = act.windowManager?.defaultDisplay ?: return
         val fps = player?.videoFormat?.frameRate ?: return
-        val destino = afrModoPara(fps, display) ?: return
+        val destino = afrModoPara(fps, display)
+        if (destino == null) {
+            // A mode held from the previous video must not stay on one it does not fit.
+            if (modo == AFR_SEMPRE && fps > 0f) afrRestaurar(forcar = true)
+            return
+        }
         val atual = display.mode
         if (destino.modeId == atual.modeId) return
         val lp = act.window.attributes
@@ -2551,8 +2562,9 @@ object NvPlayer {
         }
     }
 
-    private fun afrRestaurar() {
+    private fun afrRestaurar(forcar: Boolean = false) {
         if (afrModoAnterior < 0) return
+        if (!forcar && nativeAfr() == AFR_SEMPRE) return
         val act = activity ?: return
         val lp = act.window.attributes
         lp.preferredDisplayModeId = afrModoAnterior

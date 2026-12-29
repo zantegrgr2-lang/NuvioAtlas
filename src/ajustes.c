@@ -1094,7 +1094,7 @@ static const char *V_NT_EP[]    = { "Como na linha do título", "IMDb", "TMDB", 
 static const char *V_PALCO_FUNDO[] = { "Cortina", "Como está", "Só arte", "Preto", "Aura", "Tríptico", "Monumento" };
 static const char *V_TITULO_FIL[] = { "Clássico", "Ilha", "Editorial", "Acento" };
 static const char *V_DEGRADES[] = { "Automático", "Forte", "Desligado" };
-static const char *V_AFR[] = { "Desligado", "Automático" };
+static const char *V_AFR[] = { "Desligado", "Automático", "Sempre ligado", "Iniciar/parar" };
 static const char *V_VIDRO_QUALIDADE[] = { "Automática", "Desempenho", "Alta" };
 static const char *V_FUNDO_DIN[] = { "Cinza", "Cor", "Imersivo", "Cinza escuro", "Brilho" };
 // A cor do fundo "Cor" sai da paleta do acento (TEMA_ACENTO), em ordem de
@@ -2317,7 +2317,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Posição do formato no player", V_PLR_FORMATO_POS, 2),   // local: plrFormatoPosLocal
   ESC("Mostrar o codec do áudio", V_LIGA, 2),          // local: plrCodecLocal
   ESC("Suavizar degradês", V_DEGRADES, 3),
-  ESC("Taxa de atualização da tela", V_AFR, 2),
+  ESC("Taxa de atualização da tela", V_AFR, 4),
   ESC("Tamanho do destaque", V_HERO_TAMANHO, 3),       // local: heroSizeLocal
   ESC("Topo da página", V_DET_TOPO, 3),
   ESC("Onde você já viu o elenco", V_LIGA, 2),
@@ -4081,10 +4081,11 @@ int ajustes_barras_pretas(void) {
   return 0;
 #endif
 }
-// #641: 1 = trocar o modo da tela para o fps do video (preferredDisplayModeId).
+// #641: trocar o modo da tela para o fps do video (preferredDisplayModeId).
+// 0 desligado, 1 automatico, 2 sempre ligado, 3 iniciar/parar.
 int ajustes_afr(void) {
 #ifdef NV_ANDROID
-  return valor[AJ_AFR] == 1;
+  return valor[AJ_AFR];
 #else
   return 0;
 #endif
@@ -11080,7 +11081,7 @@ static const char *ajudaOpcaoTv(int op) {
     case AJ_BARRAS_PRETAS: return "Pinta de preto a área fora do vídeo (tarjas). Útil em HDR/Dolby Vision quando o fundo vaza cor. Vale no player Android TV.";
     case AJ_ASS_MOTOR: return "Motor de legendas ASS desta TV. Ligado usa o motor novo (libass NEON); Desligado volta ao motor anterior. Vale para arquivos com legenda ASS/SSA.";
     case AJ_TV_HOME: return "Mostra Continuar assistindo e o canal Nuvio no Android TV. Perfis infantis ficam ocultos. Desligar remove os itens publicados. Vale só nesta TV.";
-    case AJ_AFR: return "Troca a taxa de atualização da TV para a do vídeo (24 Hz, 50 Hz...), reduzindo trepidação. Automático aplica a melhor correspondência ao abrir o vídeo e restaura ao sair; se a TV não oferecer um modo compatível, nada muda. Só Android TV.";
+    case AJ_AFR: return "Troca a taxa de atualização da TV para a do vídeo (24 Hz, 50 Hz...), reduzindo trepidação. Automático troca ao abrir o vídeo e restaura ao sair. Sempre ligado mantém a taxa depois de sair do player. Iniciar/parar troca ao reproduzir e restaura ao pausar ou sair. Só Android TV.";
     case AJ_HDR_INTERFACE: return "HDR experimental para os menus. Branco limitado a 203 nits. Reinicie o app após mudar. Sem suporte, usa SDR.";
     case AJ_AMPLIAR_UI: return "Só vale com a resolução em 1080p ou 720p: o app amplia a interface para a tela (usa mais GPU). Na Automática e na 4K quem amplia é a TV. Reinicie o app depois de mudar.";
     case AJ_AUDIO_NORMALIZAR: return "Normaliza áudio convertido de DTS para PCM e áudio do player Android. Não se aplica ao áudio nativo AAC/AC3 no webOS ou Tizen.";
@@ -13148,6 +13149,9 @@ static int definirValorDireto(int op, int novo) {
     previaAplicar();
   }
   if (op == AJ_BARRAS_PRETAS) barraspretas_invalidar();
+#ifdef NV_ANDROID
+  if (op == AJ_AFR) android_player_tela_cheia(0); /* releases a mode held by "always on" */
+#endif
   if (op == AJ_ASS_MOTOR) assrender_motor_invalidar();   /* epoca sobe, mesmo pts pede de novo, motor que saiu solta tudo */
   if (op == AJ_TAMANHO_UI) gfx_escala_ui_definir(ajustes_tamanho_ui());
   if (op == AJ_ESCALA_TEXTO) gfx_escala_texto_definir(ajustes_escala_texto());

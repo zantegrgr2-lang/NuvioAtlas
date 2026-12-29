@@ -140,7 +140,7 @@ int ajustes_tunneling(void); // Android-only tunneled playback; default off.
 int ajustes_android_estereo(void); // Android-only optional PCM stereo downmix; default off.
 int ajustes_abrir_tocando(void); // "Abrir tocando" (minhanoite.h); default off.
 int ajustes_barras_pretas(void); // Android-only black letterbox bars; default off.
-int ajustes_afr(void);       // #641 Android-only display refresh-rate match; default off.
+int ajustes_afr(void);       // #641 Android-only refresh-rate match: 0 off (default), 1 auto, 2 always on, 3 start/stop.
 int ajustes_hdr_interface(void); // Experimental Android HDR output; default off.
 int ajustes_hdr_ui(void);   // #205: 1 = Automatico (padrao), 0 = Desligado
 // #202: -1 = ultimo modo usado (padrao); 0..7 = PlrAspecto aplicado ao abrir o video.

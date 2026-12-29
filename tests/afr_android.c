@@ -8,7 +8,16 @@ int main(void) {
   assert(!ajustes_afr());
   assert(!strcmp(CHAVE[AJ_AFR], "afrLocal"));
   assert(somenteDesteAparelho(AJ_AFR));
-  assert(OPCOES[AJ_AFR].n == 2);
+  assert(OPCOES[AJ_AFR].n == 4);
+  for (int v = 0; v < 4; v++) { /* the player needs to tell the modes apart */
+    valor[AJ_AFR] = v;
+#ifdef NV_ANDROID
+    assert(ajustes_afr() == v);
+#else
+    assert(ajustes_afr() == 0);
+#endif
+  }
+  valor[AJ_AFR] = 0;
   assert(!strcmp(OPCOES[AJ_AFR].valores[0], "Desligado"));
   assert(!strcmp(OPCOES[AJ_AFR].valores[1], "Automático"));
   valor[AJ_AFR] = 1;
