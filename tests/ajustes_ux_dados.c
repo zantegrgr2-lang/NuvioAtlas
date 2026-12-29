@@ -27,15 +27,15 @@ static void escalaComponentesForaDaTela(void) {
 }
 
 static void estilosPaginaPersistem(const char *dir) {
-  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA,
-                                  PAGINA_ESTILO_ATLAS, PAGINA_ESTILO_NETFLIX };
-  static const char *nomes[] = { "Vitrine", "Órbita", "Atlas", "Netflix" };
-  int antes[AJ_N];
+  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA };
+  static const char *nomes[] = { "Vitrine", "Órbita" };
+  int antes[AJ_N], perfil[AJ_N];
+  char tem[AJ_N];
   char caminho[1024];
   FILE *f;
   memcpy(antes, valor, sizeof antes);
-  assert(OPCOES[AJ_PAGINA_ESTILO].n == 4 && valorPadrao[AJ_PAGINA_ESTILO] == 0);
-  for (int i = 0; i < 4; i++) {
+  assert(OPCOES[AJ_PAGINA_ESTILO].n == 2 && valorPadrao[AJ_PAGINA_ESTILO] == 0);
+  for (int i = 0; i < 2; i++) {
     valor[AJ_PAGINA_ESTILO] = i;
     assert(gravar());
     memcpy(valor, valorPadrao, sizeof valor);
@@ -45,6 +45,25 @@ static void estilosPaginaPersistem(const char *dir) {
     assert(!strcmp(ajustes_pagina_estilo_nome(), nomes[i]));
   }
   snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dir);
+  for (int i = 2; i <= 3; i++) {
+    f = fopen(caminho, "w"); assert(f);
+    assert(fprintf(f, "paginaEstilo2Local %d\n", i) > 0 && !fclose(f));
+    valor[AJ_PAGINA_ESTILO] = 1;
+    ajustes_dir(dir);
+    assert(valor[AJ_PAGINA_ESTILO] == 0);
+    assert(ajustes_pagina_estilo() == PAGINA_ESTILO_VITRINE);
+    assert(!strcmp(ajustes_pagina_estilo_nome(), "Vitrine"));
+
+    snprintf(caminho, sizeof caminho, "%s/ajustes-p1.txt", dir);
+    f = fopen(caminho, "w"); assert(f);
+    assert(fprintf(f, "paginaEstilo2Local %d\n", i) > 0 && !fclose(f));
+    memcpy(perfil, valorPadrao, sizeof perfil);
+    valor[AJ_PAGINA_ESTILO] = 1;
+    assert(perfilLerVetor(1, perfil, tem));
+    assert(tem[AJ_PAGINA_ESTILO] && perfil[AJ_PAGINA_ESTILO] == 0);
+    remove(caminho);
+    snprintf(caminho, sizeof caminho, "%s/ajustes.txt", dir);
+  }
   f = fopen(caminho, "w"); assert(f);
   assert(fputs("paginaEstiloLocal 1\n", f) >= 0 && !fclose(f));
   memcpy(valor, valorPadrao, sizeof valor);

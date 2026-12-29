@@ -311,7 +311,7 @@ static int pgPranchaDe(int op, int v) {
   pgTabela();
   pg = op >= 0 && op < AJ_N ? (pgCena[op] ? pgCena[op] : pgDe[op]) : 0;
   if (op == AJ_IPTV_ACOES) return 40;   // a cena das contas; a da remocao e so do pedido de remover
-  if (op == AJ_PAGINA_ESTILO) return v == 1 ? 71 : v == 2 ? 104 : v == 3 ? 105 : 74;
+  if (op == AJ_PAGINA_ESTILO) return v == 1 ? 71 : 74;
   if (op == AJ_DET_PROG_TRILHA) return v == 1 ? 76 : 75;
   if (op == AJ_LEG_QUEIMAR) return inativa(op) ? 27 : 28;
   if (op == AJ_LEG_SYNC_AUDIO_MOVEL) return v == 0 ? 30 : 29;

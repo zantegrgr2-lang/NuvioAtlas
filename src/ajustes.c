@@ -1805,7 +1805,7 @@ static const char *V_DET_PROG[] = { "Barras", "Trilha" };
 // O valor gravado e o indice DESTA lista (chave
 // paginaEstilo2Local); ajustes_pagina_estilo devolve o PAGINA_ESTILO_* de
 // ajustes.h, e a chave antiga paginaEstiloLocal (0..3) vira Vitrine ao ler.
-static const char *V_PAGINA_ESTILO[] = { "Vitrine", "Órbita", "Atlas", "Netflix" };
+static const char *V_PAGINA_ESTILO[] = { "Vitrine", "Órbita" };
 static const Opcao OPCOES[AJ_N] = {
   ESC("Qualidade máxima",           V_QUALIDADE, 4),
   ESC("Dolby Vision",               V_LIGA, 2),
@@ -2439,7 +2439,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Remover kit de Home"),
   ESC("Downmix estéreo Android", V_LIGA, 2),
   ESC("Progresso da temporada", V_DET_PROG, 2),
-  ESC("Estilo de página", V_PAGINA_ESTILO, 4),
+  ESC("Estilo de página", V_PAGINA_ESTILO, 2),
   ESC("Queimar ASS pelo TorBox", V_LIGA, 2),             // local: legendaQueimarLocal (2.0.9)
   ESC("Hide duplicates", V_LIGA, 2),                        // local: externalAudioHideCopiesLocal (2.0.9)
   ESC("Sort like the addons", V_LIGA, 2),                   // local: externalAudioSortAddonsLocal (2.0.9)
@@ -5238,15 +5238,14 @@ int ajustes_detalhe_elenco_visto(void) { return lig(AJ_DET_ELENCO_VISTO); }
 int ajustes_detalhe_topo(void) { return valor[AJ_DET_TOPO] >= 0 && valor[AJ_DET_TOPO] < 3 ? valor[AJ_DET_TOPO] : 0; }
 int ajustes_detalhe_progresso_trilha(void) { return valor[AJ_DET_PROG_TRILHA] == 1; }
 int ajustes_pagina_estilo(void) {
-  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA,
-                                 PAGINA_ESTILO_ATLAS, PAGINA_ESTILO_NETFLIX };
+  static const int estilos[] = { PAGINA_ESTILO_VITRINE, PAGINA_ESTILO_ORBITA };
   int v = valor[AJ_PAGINA_ESTILO];
-  return estilos[v >= 0 && v < 4 ? v : 0];
+  return estilos[v >= 0 && v < 2 ? v : 0];
 }
 // Nome (chave i18n) do estilo atual: "Vitrine" no Cinema B (menu "...").
 const char *ajustes_pagina_estilo_nome(void) {
   int v = valor[AJ_PAGINA_ESTILO];
-  return V_PAGINA_ESTILO[v >= 0 && v < 4 ? v : 0];
+  return V_PAGINA_ESTILO[v >= 0 && v < 2 ? v : 0];
 }
 float ajustes_detalhe_veu(void)       { int v = valor[AJ_DET_VEU]; return (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; }
 int   ajustes_trailer_auto(void)      {
@@ -5921,6 +5920,8 @@ static const char *const *literaisDe(int op) {
 
 static int limita(int op, int v) {
   const Opcao *o = &OPCOES[op];
+  // Removed Atlas/Netflix selections fall back to Vitrine, including per-profile values.
+  if (op == AJ_PAGINA_ESTILO && (v == 2 || v == 3)) return 0;
   if (o->tipo == OP_ESCOLHA) return (v >= 0 && v < nValores(op)) ? v : valor[op];
   if (o->tipo == OP_NUMERO)  return v < o->min ? o->min : (v > o->max ? o->max : v);
   return valor[op];
