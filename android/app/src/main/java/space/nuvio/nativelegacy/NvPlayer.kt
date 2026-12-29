@@ -1886,6 +1886,8 @@ object NvPlayer {
             val titulo = tituloPedido
             tituloAberto = ""
             afrTitulo = titulo
+            afrFpsMedido = 0f
+            val estimadorFps = EstimadorFps()
             val r = preparada?.recursos ?: criarPlayer(act, url, cabecalhos, bufferPreset, cacheMbPedido, false, geracao, titulo = titulo)
             if (preparada != null) {
                 medidorToken = medidor.sessao(geracao)
@@ -1921,7 +1923,16 @@ object NvPlayer {
             ouvinteAtual = ouv; analiticoAtual = ana
             p.addListener(ouv)
             p.addAnalyticsListener(ana)
-            p.setVideoFrameMetadataListener { ptsUs, _, _, _ ->
+            p.setVideoFrameMetadataListener { ptsUs, _, formato, _ ->
+                if (formato.frameRate <= 0f) estimadorFps.quadro(ptsUs)?.let { fps ->
+                    principal.post {
+                        if (sessao == minha) {
+                            afrFpsMedido = fps
+                            Log.i(TAG, "[afr] fps medido: $fps")
+                            afrAplicar()
+                        }
+                    }
+                }
                 val audit = seekAudit.get()
                 if (audit != null && audit.session == minha) {
                     val elapsed = SystemClock.elapsedRealtime() - audit.sinceMs
@@ -2511,6 +2522,7 @@ object NvPlayer {
     // Selo do titulo desta abertura ("" = trailer/canal): o AFR so vale para o
     // titulo — um trailer de 24 fps na home de 60 Hz nao pode apagar a tela.
     private var afrTitulo = ""
+    private var afrFpsMedido = 0f
 
     // Escolhe o modo cuja taxa casa (ou e multiplo inteiro) do fps do video na
     // mesma resolucao atual; a tela so troca quando e de fato melhor para o
@@ -2544,7 +2556,8 @@ object NvPlayer {
         if (modo == AFR_INICIAR_PARAR && pausaPedida) return
         val act = activity ?: return
         val display = act.windowManager?.defaultDisplay ?: return
-        val fps = player?.videoFormat?.frameRate ?: return
+        val declarado = player?.videoFormat?.frameRate ?: return
+        val fps = if (declarado > 0f) declarado else afrFpsMedido
         val destino = afrModoPara(fps, display)
         if (destino == null) {
             // A mode held from the previous video must not stay on one it does not fit.
