@@ -18,6 +18,7 @@ val cache = file(System.getProperty("user.home") + "/.cache/nuvio-android")
 val sdlSrc = (findProperty("nuvio.sdlSrc") as String?) ?: "$cache/src"
 val estagio = (findProperty("nuvio.estagio") as String?) ?: "${raiz}/build/android"
 val ffmpegAar = (findProperty("nuvio.ffmpegAar") as String?)?.let { file(it) }
+val debugSuffix = (findProperty("nuvio.sufixo") as String?) ?: "preview21"
 require(ffmpegAar == null || ffmpegAar.isFile) {
     "nuvio.ffmpegAar must point to an existing AAR"
 }
@@ -98,8 +99,11 @@ android {
     buildTypes {
         debug {
             // Nunca substituir a instalacao de producao durante diagnosticos.
-            applicationIdSuffix = ".preview21"
-            versionNameSuffix = "-preview21"
+            applicationIdSuffix = ".$debugSuffix"
+            versionNameSuffix = "-$debugSuffix"
+            if (findProperty("nuvio.sufixo") != null) {
+                resValue("string", "app_name", "Nuvio Atlas $debugSuffix")
+            }
         }
         release {
             isMinifyEnabled = false
