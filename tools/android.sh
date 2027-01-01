@@ -99,6 +99,14 @@ FFMPEG_AAR="$EST/media3-ffmpeg-16kb.aar"
 bash tools/android/ffmpeg-android.sh "$FFMPEG_AAR" arm64-v8a armeabi-v7a
 GR=(android/gradlew -p android --console=plain -Pnuvio.sdlSrc="$CACHE/src" -Pnuvio.estagio="$EST" -Pnuvio.ffmpegAar="$FFMPEG_AAR")
 [ "${NUVIO_ANDROID_OFFLINE:-0}" != 1 ] || GR+=(--offline)
+APK_SUFFIX="${NUVIO_APK_SUFFIX:-}"
+if [ -n "$APK_SUFFIX" ]; then
+  [[ "$APK_SUFFIX" =~ ^[a-z][a-z0-9_]{0,31}$ ]] || {
+    echo "android.sh: NUVIO_APK_SUFFIX must be 1-32 lowercase letters, digits or '_'" >&2
+    exit 2
+  }
+  GR+=("-Pnuvio.sufixo=$APK_SUFFIX")
+fi
 # Motor P2P embutido: pasta achada por tools/p2p-motor/pasta.sh (NUVIO_P2P_MOTOR,
 # ou a pasta padrao); configurada e incompleta = erro, nunca pacote sem motor calado.
 . tools/p2p-motor/pasta.sh
@@ -149,8 +157,11 @@ if [ "$RELEASE_ONLY" = 0 ]; then
       APKS+=("$SAIDA/Nuvio-$VER-android-lite-${pair#*:}-debug.apk")
     done
   else
-    cp "$APP_BUILD/outputs/apk/debug/app-debug.apk" "$SAIDA/Nuvio-$VER-android-debug.apk"
-    APKS+=("$SAIDA/Nuvio-$VER-android-debug.apk")
+    DEBUG_NAME="Nuvio-$VER-android"
+    [ -z "$APK_SUFFIX" ] || DEBUG_NAME+="-${APK_SUFFIX}"
+    DEBUG_NAME+="-debug.apk"
+    cp "$APP_BUILD/outputs/apk/debug/app-debug.apk" "$SAIDA/$DEBUG_NAME"
+    APKS+=("$SAIDA/$DEBUG_NAME")
   fi
 fi
 if [ "$DEBUG_ONLY" = 0 ] && [ -n "${NUVIO_KEYSTORE:-}" ]; then
